@@ -347,7 +347,8 @@ repo's model is unchanged; every variant was applied in memory for the test only
 - Consequences:
   - With D3's 4 cm table lowering, the sagging hand puts the cube back on the table.
   - The "frozen wrist" of D11a does not stay at 0.
-  - **Hypothesis, not checked:** the earlier power-grasp runs had the same sag.
+  - The earlier power-grasp runs had the same sag. *Checked 2026-12-05; see "Caveat: earlier
+    power-grasp results" below.*
 - **Test fixture used here (not D3):** the table goes **8 cm** down at 4 cm/s, and all cube
   motion is measured **in the palm frame**. The settings comparison below is therefore valid
   with the hand sagging, but absolute numbers will change once the wrist is fixed.
@@ -461,3 +462,142 @@ object body (40 mm cube):
 - `stat.meaninertia` does not change, because the hand dominates it.
 - `simval.py` (`set_mass`) calls `mj_setConst`. The training env must do the same (D13 2.3);
   that is a change to the env and is not made yet.
+
+## Caveat: earlier power-grasp results (Thanasis, 2026-11; checked 2026-12-05)
+
+**The wrist sagged in the earlier power-grasp task as well** (original scene, actuated wrist,
+0.3 N·m cap). Any result from those runs includes this motion.
+
+Measured on `runs/residual_cube_gripPenalty_20261116-115513` (`best_model.zip`), with its
+own `config.yaml`:
+- 20 episodes, `reset` seeds 900 000–900 019, deterministic policy;
+- the env as it was then, i.e. no `mj_setConst`.
+
+| | Value |
+|---|---|
+| Success in these 20 episodes | 11/20 |
+| Wrist angle at table removal (step 150) | median +0.103 rad (0.082–0.144) |
+| Wrist angle at episode end | median **+0.242 rad** (0.096–0.370) |
+| Palm displacement after table removal | median **7.1 mm**, max 13.9 mm |
+
+- The wrist is already at about +0.1 rad before the table is removed. kp 2 needs about
+  0.14 rad of error to produce the hand's 0.288 N·m gravity torque, whatever the cap.
+- The scripted base policy alone shows the same wrist angles (+0.12 to +0.14 rad at the end,
+  5 seeds each at 20 g and 150 g). That holds with and without `mj_setConst`, and with the
+  0.3 N·m cap or the model's default 1.0 N·m.
+- **Not checked:** how much the sag changed those runs' success rates.
+
+## R7. Locked wrist, pad mesh: re-runs and checks (2026-12-05)
+
+**Code:** commit **`e19b2fb`**, with `orca_sim` at **`eee91be`** (fork branch
+`precision-grasp`, not pushed). Scene variant: `OrcaHandGrasp(wrist="locked",
+tip_collision="pad")`. Contact settings per D12: elliptic cone, condim 4, `impratio` 10,
+multi-CCD on, MuJoCo 4.0.1. The Coulomb test also ran `impratio` 1 for comparison.
+
+### R7.1 Placement coverage with the pad mesh (R4 method)
+
+- **Region:** D8 as approved, centre (0.19, −0.04) ± 5 mm, yaw 45° ± 10°, sides 34–40 mm.
+- **Sample:** 1,000 fresh placements (seed 3); 300 000 joint samples per finger (seed 0).
+- **Run:** 6 workers, 7 min; available memory never below 8 GB.
+
+| X | Covered | Wilson 95% CI |
+|---|---|---|
+| 15, 20, 25 mm | **981/1000 = 98.1%** | 97.1–98.8% |
+
+- With the inner-core hull this was 92.5% (R4).
+- Check outcomes over all attempts at X = 20: hand touches the table 5,608; cube touches
+  another link 1,330; pad side (D4a) 430; outside X 23; no face contact 62.
+
+### R7.2 Coulomb sanity test (D12)
+
+**Setup:**
+- 10 of the 34 poses (0, 3, …, 27); 100 g cube.
+- D3 lift (4 cm at 4 cm/s), then 0.5 s hold, then μ lowered linearly from 1.0 to 0 over 10 s.
+- **Onset** = the first step where the cube's palm-frame speed, averaged over 20 ms, exceeds
+  20 mm/s (gross slip).
+- At 50 ms before onset: r = Σ tip normal forces / (m g / μ) (D6), and
+  **r_c = 1 − Σᵢ Nᵢ (nᵢ·ẑ) / (m g)**. r_c is the Coulomb threshold for the actual contact
+  normals; normal forces with an upward component carry part of the weight.
+- Coulomb predicts onset at r ≈ r_c, or above it if the friction must also resist a torque.
+
+| `impratio` | r at onset, median (range) | r/r_c, median (range) | μ at onset, median | Creep, mm/s, at 2.5 ≤ r ≤ 3.5 |
+|---|---|---|---|---|
+| 1 | 1.57 (0.94–3.57) | 1.29 (1.01–1.96) | 0.150 | 1.39 |
+| **10** | **1.06 (0.91–1.30)** | **1.10 (0.94–1.32)** | 0.093 | **0.18** |
+
+- No pose had a non-tip contact ≥ 0.05 N during the ramp, and every pose reached onset.
+- **`impratio` 10 does not hold below the Coulomb limit.** The lowest r/r_c is 0.94; the bar
+  for concern was r < 0.8.
+- **`impratio` 1 lets go early,** up to twice the Coulomb threshold, and creeps 8× faster.
+- A first version detected onset as total movement > 0.5–2 mm. It triggered on creep at
+  μ ≈ 0.98, so it was replaced by the speed criterion; it is not used.
+
+### R7.3 Static wrist torque (D15)
+
+`precision/wrist_torque.py`, original scene (actuated wrist at 0):
+
+- τ = Σ mᵢ ((rᵢ − p) × g)·a over the 17 bodies distal to the wrist (0.487 kg), plus the cube
+  at its pinch position. p and a are the wrist anchor and axis.
+- Cross-check: open pose, no cube, +0.285 N·m, against MuJoCo `qfrc_bias` −0.285 N·m (sign
+  convention).
+
+| Cube | \|τ\| over the 34 pinch poses, median | max |
+|---|---|---|
+| none | 0.288 N·m | 0.291 N·m |
+| 50 g | 0.340 N·m | 0.345 N·m |
+| **150 g** | 0.444 N·m | **0.455 N·m** |
+
+**T = 0.455 N·m**, or ≥ 0.91 N·m with a 2× margin (D15).
+
+### R7.4 Hold test with locked wrist and pad mesh, and the D4/D4a breakdown
+
+**Setup:** R6.2 protocol, with D3's 4 cm lowering (no fixture needed; the wrist is at 0).
+Re-seated poses (R6.3), 34 poses, n = 34 per cell.
+
+| Setting | Held, 50 g μ 1.0 | Held, 150 g μ 0.5 | Spin, median, 50 g / 150 g |
+|---|---|---|---|
+| baseline, multi-CCD on | 33/34 (85–99%) | 4/34 (5–27%) | 20.7° / 7.3° |
+| elliptic, condim 4, `impratio` 1, multi-CCD on | 34/34 (90–100%) | 34/34 (90–100%) | 5.2° / 2.2° |
+| **D12: elliptic, condim 4, `impratio` 10, multi-CCD on** | **34/34 (90–100%)** | **34/34 (90–100%)** | **1.1° / 0.5°** |
+
+With D12, the palm-frame drift over the hold is 0.45 / 0.29 mm (median, held poses). The full
+grid is in `simval_hold_r7.txt`.
+
+**D4/D4a violations during the hold, by finger and type.** Mean fraction of hold steps over
+all 34 poses, D12 setting, contacts ≥ 0.05 N:
+
+| Category | 50 g | 150 g |
+|---|---|---|
+| **Index: dorsal (contact > 60° from the pad normal)** | **0.42** | **0.51** |
+| Thumb proximal link (`T-PP`) touches the cube | 0.02 | 0.03 |
+| Thumb: outside X, or dorsal | < 0.01 | < 0.01 |
+| *Sensitivity, D4a at 45°:* index beyond 45° | 0.97 | 0.97 |
+| *Sensitivity:* thumb beyond 45° | 0.03 | 0.02 |
+| Any violation (D6 rule 3 counts 60° only) | 0.44 | 0.54 |
+
+- With the wrist locked, the violations are still there, so **the R6.2 hypothesis (wrist
+  sag) is rejected.**
+- The dominant violation is the **index pad angle**. It depends on the pose's starting
+  (static, re-seated) index angle; correlation with the dorsal fraction is +0.78:
+
+| Index static pad angle | Poses | Index-dorsal fraction of hold steps, 50 g / 150 g |
+|---|---|---|
+| < 40° | 13 | **0.00 / 0.00** |
+| 40–50° | 14 | 0.53 / 0.73 |
+| 50–60° | 7 | 1.00 / 1.00 |
+
+- **Mechanism, observed:** under the squeeze the index pad rolls a further 10–20° relative to
+  the contact normal. A pose that starts within 40° stays within 60°; above about 50° it
+  always ends past 60°.
+- This is a property of the poses, not of the contact model. All settings show it; D12 the
+  least.
+
+### R7.5 Env changes
+
+- `mj_setConst` is now called after the mass and inertia are set on reset.
+- New unit tests:
+  - `body_invweight0` = (1/m, 1/I) after 5 randomised resets;
+  - the wrist-locked variant: 16 actuators, no wrist joint, palm motionless with no table;
+  - the pad variant uses the pad meshes.
+- `pytest`: **53 passed**, including the existing scripted-grasp tests, with the default
+  scene unchanged.

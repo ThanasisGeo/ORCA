@@ -77,6 +77,12 @@ X = 20 mm and at 15 and 25 mm.
 in R4 sit at a median of 45° and a maximum of 60° from the pad normal, so **all Stage A
 metrics are also reported with a 45° limit** as a sensitivity check.
 
+*Re-measured 2026-12-05 on the Stage A/B scene (pad mesh, locked wrist; D12):* the geom
+ids and z_tip are unchanged, because the pad mesh ends at the same distal point as the core
+hull. The X = 15/20/25 mm regions are therefore unchanged. The pad mesh is wider: palm-side
+extent −13.1 mm (index, middle, ring), −13.6 mm (pinky), against −8.0/−7.5 mm. The thumb
+grows sideways instead (y ±10.2 mm against ±7.5 mm).
+
 | Finger | Tip body (collision geom id) | z_tip | Fingertip region at X = 20 mm |
 |---|---|---|---|
 | Thumb | `left_T-DP` (9); a real distal phalanx, the thumb has an IP joint | 30.5 mm | z ≥ 10.5 mm |
@@ -90,11 +96,12 @@ metrics are also reported with a 45° limit** as a sensitivity check.
 - The silicone pad bulge covers the last ~20 mm of each tip link.
 - The real fingertip sensor (one FSR, RP-C7.6-ST) sits inside that region.
 
-### D4b. Known model fidelity issue (finding; changes nothing)
+### D4b. Pad collision shape (finding; resolved by D12, 2026-12-05)
 
-Contacts use the convex hull of the inner black part, about 5–7 mm inside the visible pad
-on fingers 2–5, and more at the thumb tip (R1). Upstream has not fixed this (R3). Phase 2.1
-tests a pad-shaped collision variant; the default stays unchanged.
+The original scene's contacts use the convex hull of the inner black part, about 5–7 mm
+inside the visible pad on fingers 2–5, and more at the thumb tip (R1). Upstream has not
+fixed this (R3). From Stage A on, the tips collide with the whole fingertip-assembly mesh,
+which reaches the pad surface (D12, R6.3).
 
 **Note for a future student policy.** The real fingertip sensor is a single FSR at the pad
 centre. At the pad angles our pinches use (median 45°, up to 60°; R4), contact is unlikely
@@ -176,7 +183,9 @@ region:
 - side 34–40 mm.
 
 **92.5%** of placements (95% CI 90.7–94.0%; 1,000 fresh placements) have at least one
-thumb–index pose that passes D4 + D4a.
+thumb–index pose that passes D4 + D4a. *Re-run 2026-12-05 on the Stage A/B scene (pad mesh,
+locked wrist; R7.1):* **98.1%** (95% CI 97.1–98.8%; 1,000 fresh placements, seed 3). The
+region stays as approved. `static_feasible` comes from the R7.1 check.
 
 - Placements are **not filtered**. Each episode logs a **`static_feasible`** flag, the
   result of the R4 placement check for that cube.
@@ -220,21 +229,21 @@ All metrics are computed over the hold window and over the whole episode, at X =
 
 ## D11. Stage A teacher policy: observations and actions (DECIDED with changes, 2026-12-05, Michalis)
 
-**Actions (D11a, DECIDED):**
-- The wrist is frozen: its **actuator target is fixed at 0**. The joint and its actuator
-  stay in the model; the joint is not removed or locked. The actuator is a position servo
-  (kp 2, force cap 0.3 N·m), so the wrist can still bend under load.
+**Actions (D11a, DECIDED; wrist changed 2026-12-05, Michalis, see D15):**
+- The wrist is **locked** for Stages A and B: the wrist joint and its actuator are removed
+  from the scene variant (D15). There is no wrist action.
 - The residual has **16 dimensions** (thumb 4, and abduction, MCP and PIP for each of the
   four fingers), scaled to **±0.15 rad**, added to the scripted joint targets.
 
 **Observations.** All in the **palm frame** (`left_L-Carpals` body) unless noted. **(P)**
-marks privileged information. *Changed 2026-12-05 (Michalis):* because the wrist is held by
-its actuator and can still bend under load, its **angle and velocity are observed** (113-d).
+marks privileged information. *2026-12-05 (Michalis):* with the wrist locked (D15) there is
+no wrist angle or velocity to observe, so the observation is back to **111-d**. (Briefly
+113-d while the wrist was actuated.)
 
 | Group | Size |
 |---|---|
-| joint positions (16 fingers + wrist) | 17 |
-| joint velocities (16 fingers + wrist) | 17 |
+| joint positions (16 fingers) | 16 |
+| joint velocities (16 fingers) | 16 |
 | scripted target (this step) | 16 |
 | previous residual action | 16 |
 | object position (P) | 3 |
@@ -249,47 +258,65 @@ its actuator and can still bend under load, its **angle and velocity are observe
 | `tip_contact`, 5 (P, D5) | 5 |
 | table height relative to the palm | 1 |
 | time fraction | 1 |
-| **Total** | **113** |
+| **Total** | **111** |
 
-## D12. Simulator settings (current values; changes need approval)
+## D12. Simulator settings for Stages A and B (DECIDED provisionally, 2026-12-05, Michalis)
 
-- Every collision geom has condim 3.
-- Friction cone pyramidal, `impratio` 1, `noslip` off.
-- Timestep 2 ms, frame skip 5.
-- Position actuators kp 2, force limit 0.3 N·m (config).
-- Object friction (μ, 0.005, 0.0001) with priority 1.
-- Upstream `main` has the same values (R3).
-- **Multi-CCD is on** (MuJoCo 4.0.1 default; it is a *disable* flag). Found in Phase 2.1.
+**MuJoCo 4.0.1.** The scene is a variant built in memory from the unchanged
+`scene_left_grasp.xml` (`orca_sim/scene_variants.py`; env options
+`wrist="locked", tip_collision="pad"`).
 
-### D12a. Proposed contact settings after Phase 2.1 (PROPOSED, 2026-12-05, for Michalis)
+| Item | Original scene (Phase 0/1, R6) | Stages A and B |
+|---|---|---|
+| Friction cone | pyramidal | **elliptic** |
+| condim (tip geoms and object) | 3 | **4** |
+| `impratio` | 1 | **10** |
+| Multi-CCD | on (MuJoCo 4.0.1 default: a *disable* flag; found in Phase 2.1) | **on** |
+| Tip collision geometry | inner core hull (`*-IP_IP`, `T-DP_T-DP`) | **pad mesh**: whole `*-FingerTipAssembly` / `T-DP` mesh (D4b) |
+| Wrist | position servo, target 0 | **locked** (D15) |
+| `noslip` | off | off |
+| Timestep, frame skip | 2 ms, 5 | 2 ms, 5 |
+| Finger actuators | position, kp 2, force limit 0.3 N·m | same |
+| Object friction | (μ, 0.005, 0.0001), priority 1 | same |
+| Mass randomisation | inertia scaled, no `mj_setConst` | inertia scaled, then **`mj_setConst`** (env fixed, unit-tested) |
 
-Evidence in RESULTS.md R6.2.
+**Evidence.**
+- R6.2: the contact setting holds 34/34 poses at 50 g μ 1.0 and 150 g μ 0.5; the original
+  holds 23/34 and 12/34.
+- R7.2: **the Coulomb sanity check passed.** With `impratio` 10 the cube starts to slide at
+  a median r/r_c = 1.10 (range 0.94–1.32, 10 poses), so it does not hold below the Coulomb
+  limit (the bar was r < 0.8). `impratio` 1 slips early (median 1.29) and creeps 8× faster.
+  `impratio` 10 stiffens friction; it does not add to it.
+- R7.1: with the pad mesh, coverage of the D8 region is 98.1%.
+- condim 4, not 6: no measurable difference, and condim 6 is slower.
 
-- **Elliptic cone, condim 4, `impratio` 10, multi-CCD on**, on the tip and object geoms.
-  It holds 34/34 poses at 50 g μ 1.0 and at 150 g μ 0.5, with a median spin of 0.1–0.2°
-  under 2 mN·m. The current setting holds 23/34 and 12/34.
-- **condim 4, not 6:** no measurable difference, and condim 6 is slower.
-- **Keep the default collision geometry for now.** With the setting above, the pad mesh
-  holds equally well. It changes geometry (R4 would be re-run) and does not remove the
-  non-precision contacts (R6.2). Michalis decides whether realism justifies switching.
-- **Cost:** about 1.2–1.5× wall time per simulated second. Training throughput (R0) is
-  re-measured before Phase 3.
+**Cost:** about 1.2–1.5× wall time per simulated second. Training throughput (R0) is
+re-measured before Phase 3.
 
-### D15. Wrist under gravity, palm-down (OPEN, 2026-12-05, for Michalis)
+**Pad mesh, switched 2026-12-05 (Michalis).** The R4 re-run took 7 min, under the 1 h
+threshold. Limitation: the mesh is the rigid visual shape of the pad. It does not model
+silicone compliance, so each fingertip contact is 1–4 points on a rigid surface, not a
+deforming patch.
 
-The wrist servo (0.3 N·m cap) cannot hold the hand palm-down. The gravity load is 0.288 N·m,
-and the hand sags to the wrist limit (0.60 rad) with a 150 g cube (R6.1). This affects D3
-(the 4 cm lowering) and D11a (frozen wrist). Options, none applied:
+### D15. Wrist (DECIDED, 2026-12-05, Michalis)
 
-1. A higher force limit **for the wrist only**. It needs a value for the real wrist motor.
-2. **Gravity compensation** of the hand bodies (`gravcomp`). The fingers would also stop
-   feeling their own weight.
-3. **Lock the wrist** for Stage A. That reverses D11a's "actuator target fixed at 0"; the
-   observation would go back to 111-d.
+**The wrist is locked for Stages A and B.** It is implemented as a scene variant: the
+original scene file is untouched, and `scene_variants.build_model(..., wrist="locked")`
+**deletes the wrist joint and its actuator** (and the wrist entries of the keyframe). The
+hand is then rigidly fixed to the mount at wrist = 0, the joint's rest position.
 
-Phase 2.1's relative comparison of contact settings does not depend on this (motion was
-measured in the palm frame). The non-precision contacts in R6.2 must be re-checked after it
-is decided, before 2.2.
+Why removal and not a weld equality at 0:
+- A weld is a soft constraint (solref/solimp). It would still deflect slightly under the
+  0.3–0.46 N·m load and adds solver work.
+- Removal is exact, removes one DoF and one actuator, and matches the 16-d action.
+
+**Simplification:** the hand is mounted as if held by an arm. The real wrist would need
+**≥ 0.91 N·m**. That is the measured static wrist torque for the hand plus a 150 g cube at
+the worst Stage A pinch pose, **T = 0.455 N·m** (R7.3), with a 2× margin for acceleration
+and squeeze transients. The simulated wrist servo is capped at 0.30 N·m with kp 2; even
+uncapped, kp 2 sags 0.14 rad under the hand's own weight.
+
+**Revisit for Stage C:** the palm-up mount loads the wrist differently (D7, D14).
 
 ## D13. Phase 2 plan (DECIDED, 2026-12-05, Michalis)
 
@@ -323,7 +350,16 @@ with the **`multiccd`** flag off and on, and with the default collision geometry
 **Then stop.** I propose D12 simulator settings; Michalis decides before 2.2.
 
 **After the D12 decision.** If the chosen settings change the collision geometry, the R4
-placement search is run again and the D8 region is updated before 2.2.
+placement search is run again and the D8 region is updated before 2.2. *Done 2026-12-05
+(R7.1): pad mesh chosen; coverage 98.1%; region unchanged.*
+
+**Added 2026-12-05 (Michalis), done (R7):**
+- the Coulomb sanity test of D12;
+- the `mj_setConst` fix in the training env, with a unit test;
+- a re-run of the hold test with the locked wrist and pad mesh, with the D4/D4a violations
+  broken down by finger and type.
+
+Then stop for review before 2.2.
 
 **2.2 Scripted precision grasp.**
 - Per placement: preshape → approach → close past contact, with enough position error to
