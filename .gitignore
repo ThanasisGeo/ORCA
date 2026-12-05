@@ -1,3 +1,10 @@
-runs/
-videos/
-__pycache__/
+.vscode/
+*.3mf
+
+# Sister repos: not needed to run the sim (real-hand software, CAD, robot description)
+orca_core/
+orcahand_description/
+orcahand_hardware/
+
+# Personal RL sandbox, not part of the project
+rl_playground/

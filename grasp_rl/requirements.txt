@@ -1,0 +1,25 @@
+# Python 3.11. Exact versions we train with (2026-12), so results are comparable.
+# Install orca_sim separately first:  pip install -e orca_sim   (from the repo root)
+# Linux: install the CPU build of torch first (see the root README), or pip pulls the large CUDA build.
+
+# simulation
+mujoco==4.0.1
+gymnasium==1.4.0
+numpy==2.4.6
+
+# RL
+torch==2.15.0
+stable-baselines3==2.9.2
+cloudpickle==3.1.2
+tensorboard==2.21.0
+tqdm==4.70.1          # training progress bar
+rich==15.0.0          # training progress bar
+
+# configs, plots, videos
+PyYAML==6.0.3
+matplotlib==3.11.2
+imageio==2.38.1
+imageio-ffmpeg==0.8.1 # evaluate.py --video (mp4)
+
+# tests (orca_sim/tests)
+pytest==9.2.0
