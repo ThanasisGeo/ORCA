@@ -259,6 +259,37 @@ its actuator and can still bend under load, its **angle and velocity are observe
 - Position actuators kp 2, force limit 0.3 N·m (config).
 - Object friction (μ, 0.005, 0.0001) with priority 1.
 - Upstream `main` has the same values (R3).
+- **Multi-CCD is on** (MuJoCo 4.0.1 default; it is a *disable* flag). Found in Phase 2.1.
+
+### D12a. Proposed contact settings after Phase 2.1 (PROPOSED, 2026-12-05, for Michalis)
+
+Evidence in RESULTS.md R6.2.
+
+- **Elliptic cone, condim 4, `impratio` 10, multi-CCD on**, on the tip and object geoms.
+  It holds 34/34 poses at 50 g μ 1.0 and at 150 g μ 0.5, with a median spin of 0.1–0.2°
+  under 2 mN·m. The current setting holds 23/34 and 12/34.
+- **condim 4, not 6:** no measurable difference, and condim 6 is slower.
+- **Keep the default collision geometry for now.** With the setting above, the pad mesh
+  holds equally well. It changes geometry (R4 would be re-run) and does not remove the
+  non-precision contacts (R6.2). Michalis decides whether realism justifies switching.
+- **Cost:** about 1.2–1.5× wall time per simulated second. Training throughput (R0) is
+  re-measured before Phase 3.
+
+### D15. Wrist under gravity, palm-down (OPEN, 2026-12-05, for Michalis)
+
+The wrist servo (0.3 N·m cap) cannot hold the hand palm-down. The gravity load is 0.288 N·m,
+and the hand sags to the wrist limit (0.60 rad) with a 150 g cube (R6.1). This affects D3
+(the 4 cm lowering) and D11a (frozen wrist). Options, none applied:
+
+1. A higher force limit **for the wrist only**. It needs a value for the real wrist motor.
+2. **Gravity compensation** of the hand bodies (`gravcomp`). The fingers would also stop
+   feeling their own weight.
+3. **Lock the wrist** for Stage A. That reverses D11a's "actuator target fixed at 0"; the
+   observation would go back to 111-d.
+
+Phase 2.1's relative comparison of contact settings does not depend on this (motion was
+measured in the palm frame). The non-precision contacts in R6.2 must be re-checked after it
+is decided, before 2.2.
 
 ## D13. Phase 2 plan (DECIDED, 2026-12-05, Michalis)
 

@@ -1,0 +1,15 @@
+tip collision hull extents in the tip-body frame (mm): x min (palm side), z max (distal end)
+  thumb   default x_min   -8.0  z_max  30.5   pad x_min   -8.0  z_max  30.5
+  index   default x_min   -8.0  z_max  45.3   pad x_min  -13.1  z_max  45.3
+  middle  default x_min   -8.0  z_max  45.3   pad x_min  -13.1  z_max  45.3
+  ring    default x_min   -8.0  z_max  45.3   pad x_min  -13.1  z_max  45.3
+  pinky   default x_min   -7.5  z_max  38.3   pad x_min  -13.6  z_max  38.3
+34 R2 poses placed unchanged on the pad model: penetration (mm) thumb median 4.1 max 6.6; index median 3.9 max 4.7
+  re-seated by backing off along -J^T n: back-off (rad, inf-norm) thumb median 0.036, index median 0.060
+  re-seated poses pass D4 + D4a, X from the default hull's distal end, X = 15: 34/34  {'ok': 34}
+  re-seated poses pass D4 + D4a, X from the default hull's distal end, X = 20: 34/34  {'ok': 34}
+  re-seated poses pass D4 + D4a, X from the default hull's distal end, X = 25: 34/34  {'ok': 34}
+  re-seated poses pass D4 + D4a, X from the pad hull's distal end, X = 15: 34/34  {'ok': 34}
+  re-seated poses pass D4 + D4a, X from the pad hull's distal end, X = 20: 34/34  {'ok': 34}
+  re-seated poses pass D4 + D4a, X from the pad hull's distal end, X = 25: 34/34  {'ok': 34}
+default model, same 34 poses unchanged (check): 34/34 at X = 20

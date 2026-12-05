@@ -1,0 +1,55 @@
+
+load nominal: 50 g, mu 1.0; torque 2 mN*m about the pinch axis
+geometry setting   mccd  held      95% CI  lift wrist  drift   rot  slipH spin|med spin|p90  slipT pairs T/I max nonprec     r   ms/s
+default  baseline  0     0/34    0- 10%  73.6  0.14    nan   nan    nan      nan      nan    nan  0.1/0.1  1.0   0.060   nan   18.5
+default  baseline  1    23/34   51- 81%   8.6  0.37   1.57   2.3   2.63      2.1      6.8   2.04  3.5/2.8  4.0   0.895 20.48   26.1
+default  E4-1      0     1/34    1- 15%  17.1  0.38   1.60   0.4   1.75      5.7      5.7   5.42  1.0/1.0  1.0   0.921 16.69   21.3
+default  E4-1      1    32/34   81- 98%   4.1  0.37   0.89   1.6   1.50      1.2      2.4   1.00  3.5/2.8  4.0   0.941 20.43   27.5
+default  E4-10     0    34/34   90-100%   2.5  0.38   0.42   1.0   1.06      0.5      1.8   0.44  1.0/1.0  1.0   1.000 17.38   25.7
+default  E4-10     1    34/34   90-100%   1.8  0.37   0.20   0.6   0.48      0.2      0.7   0.18  3.2/2.6  4.0   1.000 19.66   31.4
+default  E6-1      0     1/34    1- 15%  17.1  0.38   1.85   0.2   1.87      5.2      5.2   4.77  1.0/1.0  1.0   0.922 16.74   24.4
+default  E6-1      1    32/34   81- 98%   4.1  0.37   0.89   1.5   1.50      1.2      2.4   0.96  3.5/2.8  4.0   0.941 20.44   33.6
+default  E6-10     0    34/34   90-100%   2.5  0.38   0.42   1.0   1.08      0.5      1.8   0.45  1.0/1.0  1.0   1.000 17.40   31.1
+default  E6-10     1    34/34   90-100%   1.8  0.37   0.20   0.6   0.49      0.2      0.7   0.18  3.2/2.6  4.0   1.000 19.65   37.2
+pad      baseline  0     0/34    0- 10%  37.5  0.51    nan   nan    nan      nan      nan    nan  0.4/0.6  1.0   0.494   nan   29.5
+pad      baseline  1    20/34   42- 74%   9.3  0.60   2.46   7.1   4.26     18.5     26.6  15.16  3.3/3.1  4.0   0.879 23.46   35.1
+pad      E4-1      0     7/34   10- 37%  11.5  0.60   3.37   7.1   6.78      7.4      8.0   6.58  1.0/1.0  1.0   0.853 20.65   29.6
+pad      E4-1      1    34/34   90-100%   3.3  0.60   1.70   7.4   5.28      5.1      5.9   4.23  3.3/3.1  4.0   0.882 23.39   35.5
+pad      E4-10     0    34/34   90-100%   1.4  0.60   0.58   2.5   1.52      1.9      2.1   1.32  1.0/1.0  1.0   0.762 20.97   30.3
+pad      E4-10     1    34/34   90-100%   1.2  0.60   0.29   1.2   0.76      0.8      0.9   0.43  3.3/3.1  4.0   0.618 22.41   35.0
+pad      E6-1      0     7/34   10- 37%  11.5  0.60   3.37   7.1   6.77      7.4      8.0   6.57  1.0/1.0  1.0   0.853 20.65   31.5
+pad      E6-1      1    34/34   90-100%   3.3  0.60   1.70   7.4   5.25      5.1      5.9   4.23  3.3/3.1  4.0   0.882 23.39   38.0
+pad      E6-10     0    34/34   90-100%   1.4  0.60   0.58   2.5   1.52      1.9      2.1   1.32  1.0/1.0  1.0   0.762 20.97   31.2
+pad      E6-10     1    34/34   90-100%   1.2  0.60   0.29   1.2   0.76      0.8      0.9   0.43  3.3/3.1  4.0   0.618 22.40   39.6
+
+load hard: 150 g, mu 0.5; torque 2 mN*m about the pinch axis
+geometry setting   mccd  held      95% CI  lift wrist  drift   rot  slipH spin|med spin|p90  slipT pairs T/I max nonprec     r   ms/s
+default  baseline  0     0/34    0- 10%  73.9  0.14    nan   nan    nan      nan      nan    nan  0.2/0.2  1.0   0.223   nan   21.2
+default  baseline  1    12/34   21- 52%  12.1  0.60   3.05   4.6   4.58      2.1      3.4   2.63  3.3/2.6  4.0   0.798  3.87   25.9
+default  E4-1      0     1/34    1- 15%  14.6  0.60   2.79   3.0   3.80      1.4      1.4   2.05  1.0/1.0  1.0   0.858  3.22   25.4
+default  E4-1      1    28/34   66- 92%   6.5  0.60   1.62   1.5   2.24      0.8      1.1   1.23  3.5/2.8  4.0   0.941  3.55   33.0
+default  E4-10     0    34/34   90-100%   2.7  0.60   0.65   1.4   1.48      0.6      1.9   0.71  1.0/1.0  1.0   0.946  3.29   30.7
+default  E4-10     1    34/34   90-100%   1.7  0.60   0.28   0.4   0.41      0.1      0.3   0.18  3.2/2.5  4.0   1.000  3.46   38.6
+default  E6-1      0     1/34    1- 15%  14.4  0.60   2.79   3.0   3.81      1.4      1.4   2.04  1.0/1.0  1.0   0.859  3.22   27.9
+default  E6-1      1    28/34   66- 92%   6.5  0.60   1.62   1.5   2.24      0.8      1.1   1.23  3.5/2.8  4.0   0.942  3.55   41.1
+default  E6-10     0    34/34   90-100%   2.7  0.60   0.65   1.5   1.36      0.6      1.8   0.72  1.0/1.0  1.0   0.945  3.29   38.8
+default  E6-10     1    34/34   90-100%   1.8  0.60   0.28   0.4   0.41      0.2      0.3   0.18  3.2/2.5  4.0   1.000  3.46   46.1
+pad      baseline  0     0/34    0- 10%  35.4  0.52    nan   nan    nan      nan      nan    nan  0.7/0.8  1.0   0.582   nan   29.0
+pad      baseline  1     3/34    3- 23%  12.0  0.60   2.86   0.9   3.48      5.7      9.6   5.03  3.4/3.0  4.0   0.870  3.80   34.6
+pad      E4-1      0     1/34    1- 15%  11.9  0.60   4.81  11.4   8.35      6.8      6.8   6.43  1.0/1.0  1.0   0.817  3.60   29.7
+pad      E4-1      1    34/34   90-100%   5.5  0.60   2.20   4.3   4.16      2.1      2.3   2.17  3.4/3.1  4.0   0.884  3.91   36.8
+pad      E4-10     0    34/34   90-100%   2.2  0.60   0.50   1.1   0.94      0.6      0.7   0.45  1.0/1.0  1.0   0.644  3.80   33.4
+pad      E4-10     1    34/34   90-100%   1.3  0.60   0.25   0.7   0.52      0.3      0.4   0.24  3.2/3.1  4.0   0.618  3.81   47.6
+pad      E6-1      0     1/34    1- 15%  11.9  0.60   4.78  11.3   8.28      6.8      6.8   6.45  1.0/1.0  1.0   0.817  3.60   32.6
+pad      E6-1      1    34/34   90-100%   5.5  0.60   2.20   4.3   4.16      2.0      2.3   2.17  3.4/3.1  4.0   0.883  3.91   39.1
+pad      E6-10     0    34/34   90-100%   2.2  0.60   0.50   1.1   0.93      0.6      0.7   0.45  1.0/1.0  1.0   0.644  3.80   35.9
+pad      E6-10     1    34/34   90-100%   1.3  0.60   0.25   0.7   0.51      0.3      0.4   0.24  3.2/3.1  4.0   0.618  3.82   59.5
+
+held: both tips touch at the end of the hold, the cube moved < 10 mm in the PALM frame from the start of
+lowering to the end of the hold, and no cube-table contact >= 0.05 N during the hold. lift: that palm-frame
+displacement (mm, median over all poses). wrist: wrist angle at the end (rad, median; target 0).
+drift/rot/slipH: over the 1 s hold, medians over held poses (mm, deg, mm). spin: |rotation about the pinch
+axis| over the 0.5 s torque phase (deg). slipT: tip-cube relative displacement over the torque phase (mm).
+pairs: mean contact points per tip-cube pair over the hold, all poses; max over steps. nonprec: mean fraction
+of hold steps with a non-precision object contact >= 0.05 N (D4/D4a at X = 20 from the default hull).
+r: grip ratio (D6), median over held poses. ms/s: wall ms per simulated second (1 core).

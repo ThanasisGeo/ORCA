@@ -1,0 +1,8 @@
+object body 23, side 40.0 mm (env default after reset)
+  'stale' = what the env does now (mass/inertia changed, no mj_setConst).
+  as loaded                          mass   50.0 g  inertia 1.333e-05  body_invweight0 [2.0e+01 7.5e+04]  dof_invweight0 [20.0, 75000]  stat.meaninertia 0.007425
+  20 g, inertia scaled (stale)       mass   20.0 g  inertia 5.333e-06  body_invweight0 [2.0e+01 7.5e+04]  dof_invweight0 [20.0, 75000]  stat.meaninertia 0.007425
+  20 g, after mj_setConst            mass   20.0 g  inertia 5.333e-06  body_invweight0 [5.000e+01 1.875e+05]  dof_invweight0 [50.0, 187500]  stat.meaninertia 0.007425
+  150 g, inertia scaled (stale)      mass  150.0 g  inertia 4.000e-05  body_invweight0 [5.000e+01 1.875e+05]  dof_invweight0 [50.0, 187500]  stat.meaninertia 0.007425
+  150 g, after mj_setConst           mass  150.0 g  inertia 4.000e-05  body_invweight0 [6.67e+00 2.50e+04]  dof_invweight0 [6.7, 25000]  stat.meaninertia 0.007425
+  check: mj_setConst on a fresh model gives the same body_invweight0 as on the modified one (assert passed)

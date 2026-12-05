@@ -330,3 +330,134 @@ the three-finger grasps another 203 had no middle-finger contact on the index fa
 - With condim 3 there is **no torsional friction**, so in the current model nothing resists
   or controls rotation about the pinch line at all. Phase 2.1 (condim 4/6) decides whether
   pivoting can be controlled.
+
+## R6. Phase 2.1 simulator validation and 2.3 mass check (2026-12-05)
+
+**Code and data.** Commit **`a3522b7`**, `grasp_rl/precision/simval.py`. Outputs are in
+`precision/out/simval_hold.{csv,txt}`, `simval_geometry.txt` and `simval_mass.txt`. The
+repo's model is unchanged; every variant was applied in memory for the test only.
+
+### R6.1 Finding: the wrist cannot hold the hand palm-down (needs a decision)
+
+- The 0.3 N·m actuator cap also applies to the wrist. Gravity alone puts **0.288 N·m** on the
+  wrist (96% of the cap); the hand below the wrist weighs 0.49 kg.
+- Once the table no longer supports the cube, the wrist servo saturates. The hand tips to
+  **0.37 rad** with 50 g in the pinch, and to the **wrist joint limit (0.60 rad)** with 150 g.
+  The fingertips move 30–45 mm.
+- Consequences:
+  - With D3's 4 cm table lowering, the sagging hand puts the cube back on the table.
+  - The "frozen wrist" of D11a does not stay at 0.
+  - **Hypothesis, not checked:** the earlier power-grasp runs had the same sag.
+- **Test fixture used here (not D3):** the table goes **8 cm** down at 4 cm/s, and all cube
+  motion is measured **in the palm frame**. The settings comparison below is therefore valid
+  with the hand sagging, but absolute numbers will change once the wrist is fixed.
+
+### R6.2 Contact settings: dynamic hold of the 34 R2/R4 pinches
+
+**Protocol, per pose (34), per setting, per load:**
+- Joint targets are the pose plus 0.15 rad along each finger's Jᵀn. This saturates the
+  0.3 N·m cap on the most loaded joint.
+- Squeeze 0.3 s → table lowered 8 cm at 4 cm/s → hold 1 s → 2 mN·m about the pinch axis for
+  0.5 s.
+- Mass changes scale the inertia and call `mj_setConst` (R6.4).
+
+**Loads:**
+- nominal: 50 g, μ 1.0;
+- hard: 150 g, μ 0.5 (the D8 A2 extremes).
+
+**Settings** are set on the tip and object geoms; the object's priority makes its condim and
+friction apply. **Held** means three things:
+- both tips touch at the end of the hold;
+- the cube moved < 10 mm in the palm frame between the start of lowering and the end of the
+  hold;
+- there was no cube–table contact during the hold.
+
+Wilson 95% CIs, n = 34 poses each. Multi-CCD is **on by default** in MuJoCo 4.0.1, so the
+current D12 setting is "baseline, multi-CCD 1".
+
+Default geometry:
+
+| Setting | Multi-CCD | Held, 50 g μ 1.0 | Held, 150 g μ 0.5 | Spin under 2 mN·m, median (50 g / 150 g) | Contacts per tip | Wall time vs current |
+|---|---|---|---|---|---|---|
+| baseline (pyramidal, condim 3, impratio 1) | off | 0/34 (0–10%) | 0/34 (0–10%) | n/a (cube rotates out) | 1 | 0.7× |
+| **baseline = current D12** | on | **23/34 (51–81%)** | **12/34 (21–52%)** | 2.1° / 2.1° | 3–4 | 1.0× |
+| elliptic, condim 4, impratio 1 | off | 1/34 (1–15%) | 1/34 (1–15%) | 5.7° / 1.4° | 1 | 0.8× |
+| elliptic, condim 4, impratio 1 | on | 32/34 (81–98%) | 28/34 (66–92%) | 1.2° / 0.8° | 3–4 | 1.1× |
+| elliptic, condim 4, impratio 10 | off | 34/34 (90–100%) | 34/34 (90–100%) | 0.5° / 0.6° | 1 | 1.0× |
+| **elliptic, condim 4, impratio 10** | **on** | **34/34 (90–100%)** | **34/34 (90–100%)** | **0.2° / 0.1°** | 3–4 | **1.2–1.5×** |
+| elliptic, condim 6 (either impratio) | — | same as condim 4 to within 0.1 mm / 0.1° | | | | slower than condim 4 |
+
+Pad-mesh geometry (whole `*-FingerTipAssembly` mesh, poses re-seated; R6.3):
+
+| Setting | Multi-CCD | Held, 50 g | Held, 150 g | Spin, median (50 g / 150 g) |
+|---|---|---|---|---|
+| baseline | on | 20/34 (42–74%) | **3/34 (3–23%)** | 18.5° / 5.7° |
+| elliptic, condim 4, impratio 1 | on | 34/34 (90–100%) | 34/34 (90–100%) | 5.1° / 2.1° |
+| elliptic, condim 4, impratio 10 | off | 34/34 | 34/34 | 1.9° / 0.6° |
+| elliptic, condim 4, impratio 10 | on | 34/34 (90–100%) | 34/34 (90–100%) | 0.8° / 0.3° |
+
+The full table is in `simval_hold.txt`: drift, rotation, slip, contacts per pair, the
+non-precision fraction and r for all 40 combinations.
+
+**What the data show:**
+- **`impratio` 10 is the setting that matters.** With it, every pose holds under both loads,
+  with either geometry and with multi-CCD on or off. Median drift over the hold is
+  ≤ 0.65 mm and median spin under torque ≤ 2°.
+- **Multi-CCD matters at `impratio` 1.** With one contact point per tip, the cube rotates
+  out of the pinch about the pinch line during lowering.
+- **condim 6 adds nothing over condim 4 here.** The rolling friction (0.0001) is too small
+  to matter, and condim 6 is slower.
+- **The current setting is weakest of the multi-CCD-on settings** (only the multi-CCD-off
+  rows hold fewer), and it is the most sensitive to load: 23/34 → 12/34. With the pad mesh
+  at 150 g it holds 3/34.
+- **Wall time:** the recommended setting costs about 1.2–1.5× the current one per simulated
+  second. This is single-core, with the Python metric loop included; it needs a training
+  throughput re-measurement (R0) before Phase 3.
+
+**Not explained yet: non-precision contacts during the hold.** In every setting, many hold
+steps have a contact that breaks D4/D4a at X = 20:
+- 0.9–1.0 of hold steps with the default geometry;
+- 0.6–0.9 with the pad mesh.
+
+Traced on pose 0:
+- the index contact moves back to 21 mm from the tip (outside X = 20);
+- its angle to the pad normal reaches 62° (over 60°);
+- the index proximal phalanx touches the cube.
+
+**Hypothesis:** this is caused by the wrist sag and by the cube turning 10–30° in the palm
+frame during lowering. It is not yet broken down by cause across poses. It needs re-checking
+after the wrist decision, before 2.2, because it bears directly on D6 rule 3.
+
+### R6.3 Pad-mesh variant geometry
+
+| Tip | Hull palm-side extent (x min), default → pad | Distal end (z max) |
+|---|---|---|
+| Index, middle, ring | −8.0 → −13.1 mm | 45.3 mm, unchanged |
+| Pinky | −7.5 → −13.6 mm | 38.3 mm, unchanged |
+| Thumb | −8.0 → −8.0 mm, but y ±7.5 → ±10.2 mm and x max 8.0 → 9.6 mm | 30.5 mm, unchanged |
+
+- The thumb's silicone wraps the sides of the tip, not its −x face.
+- Placed unchanged on the pad model, the 34 poses penetrate the cube by **4.1 mm** (thumb,
+  median; max 6.6 mm) and **3.9 mm** (index, median; max 4.7 mm).
+- Backed off along −Jᵀn until they just touch (median 0.036 rad thumb, 0.060 rad index), all
+  34 pass D4 + D4a at X = 15, 20 and 25 mm. This holds with X measured from either hull's
+  distal end, because the distal ends coincide.
+- Choosing the pad mesh would change collision geometry, so R4 would be re-run (D13).
+
+### R6.4 Phase 2.3: inertia scaling and `mj_setConst`
+
+The env scales mass and inertia on reset but **does not call `mj_setConst`**. Measured on the
+object body (40 mm cube):
+
+| State | Mass | `body_invweight0` (translation, rotation) |
+|---|---|---|
+| as loaded | 50 g | 20.0, 7.5e4 |
+| set to 20 g, inertia scaled, no `mj_setConst` | 20 g | 20.0, 7.5e4 (**stale**, still the 50 g values) |
+| after `mj_setConst` | 20 g | 50.0, 1.875e5 |
+| set to 150 g, after `mj_setConst` | 150 g | 6.67, 2.5e4 |
+
+- `mj_setConst` on the modified model gives the same values as on a freshly loaded model
+  with that mass (checked).
+- `stat.meaninertia` does not change, because the hand dominates it.
+- `simval.py` (`set_mass`) calls `mj_setConst`. The training env must do the same (D13 2.3);
+  that is a change to the env and is not made yet.
