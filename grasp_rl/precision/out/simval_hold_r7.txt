@@ -1,0 +1,57 @@
+
+load nominal: 50 g, mu 1.0; torque 2 mN*m about the pinch axis
+geometry setting   mccd  held      95% CI  lift wrist  drift   rot  slipH spin|med spin|p90  slipT pairs T/I max nonprec     r   ms/s
+pad      baseline  0     0/34    0- 10%  14.6  0.00    nan   nan    nan      nan      nan    nan  1.0/1.0    1   0.812   nan   22.5
+pad      baseline  1    33/34   85- 99%   8.5  0.00   2.13   4.3   3.69     20.7     25.1  15.65  3.3/3.1    4   0.894 22.71   28.8
+pad      E4-1      0    34/34   90-100%   8.9  0.00   3.35   7.5   6.08      7.7      9.1   6.01  1.0/1.0    1   0.824 20.83   22.7
+pad      E4-1      1    34/34   90-100%   4.8  0.00   1.68   7.0   3.66      5.2      5.8   3.77  3.3/3.1    4   0.830 22.52   29.6
+pad      E4-10     0    34/34   90-100%   2.7  0.00   0.80   4.5   2.56      2.6      2.8   1.16  1.0/1.0    1   0.602 20.38   23.1
+pad      E4-10     1    34/34   90-100%   3.1  0.00   0.45   2.0   1.18      1.1      1.2   0.62  3.5/3.0    4   0.440 20.87   30.5
+pad      E6-1      0    34/34   90-100%   8.9  0.00   3.35   7.5   6.08      7.7      9.1   6.01  1.0/1.0    1   0.824 20.83   24.1
+pad      E6-1      1    34/34   90-100%   4.8  0.00   1.68   7.0   3.66      5.2      5.8   3.77  3.3/3.1    4   0.830 22.52   31.5
+pad      E6-10     0    34/34   90-100%   2.7  0.00   0.80   4.5   2.56      2.6      2.8   1.16  1.0/1.0    1   0.602 20.38   24.3
+pad      E6-10     1    34/34   90-100%   3.1  0.00   0.45   2.0   1.18      1.1      1.2   0.62  3.5/3.0    4   0.440 20.87   32.7
+
+load hard: 150 g, mu 0.5; torque 2 mN*m about the pinch axis
+geometry setting   mccd  held      95% CI  lift wrist  drift   rot  slipH spin|med spin|p90  slipT pairs T/I max nonprec     r   ms/s
+pad      baseline  0     0/34    0- 10%  21.8  0.00    nan   nan    nan      nan      nan    nan  0.9/0.9    1   0.682   nan   19.6
+pad      baseline  1     4/34    5- 27%  11.0  0.00   3.05   3.9   4.74      7.3      9.1   6.20  3.4/3.0    4   0.868  3.74   28.8
+pad      E4-1      0     7/34   10- 37%  10.4  0.00   3.98   5.6   5.50      2.7      3.6   3.46  1.0/1.0    1   0.777  3.76   22.7
+pad      E4-1      1    34/34   90-100%   6.4  0.00   2.15   4.6   2.71      2.2      2.5   1.59  3.2/3.1    4   0.744  3.65   29.4
+pad      E4-10     0    34/34   90-100%   3.4  0.00   0.61   2.1   1.33      0.9      1.0   0.61  1.0/1.0    1   0.483  3.46   22.9
+pad      E4-10     1    34/34   90-100%   3.1  0.00   0.29   1.1   0.67      0.5      0.5   0.35  3.4/3.1    4   0.536  3.48   31.0
+pad      E6-1      0     7/34   10- 37%  10.4  0.00   3.98   5.6   5.50      2.7      3.6   3.46  1.0/1.0    1   0.777  3.76   24.2
+pad      E6-1      1    34/34   90-100%   6.4  0.00   2.15   4.6   2.71      2.2      2.5   1.58  3.2/3.1    4   0.744  3.65   31.5
+pad      E6-10     0    34/34   90-100%   3.4  0.00   0.61   2.1   1.33      0.9      1.0   0.61  1.0/1.0    1   0.483  3.46   24.0
+pad      E6-10     1    34/34   90-100%   3.1  0.00   0.30   1.1   0.67      0.5      0.5   0.35  3.4/3.1    4   0.535  3.48   32.8
+
+Non-precision breakdown (mean fraction of hold steps, over all poses; categories >= 0.01; beyond_45 = D4a sensitivity at 45 deg, not counted as a violation):
+  nominal pad     baseline mccd0: poses with any 34/34; index:beyond_45 0.99, index:dorsal_60 0.81, link:T-PP 0.04
+  nominal pad     baseline mccd1: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.89, link:T-PP 0.04, thumb:outside_X 0.02
+  nominal pad     E4-1     mccd0: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.82, link:T-PP 0.03
+  nominal pad     E4-1     mccd1: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.83, link:T-PP 0.03
+  nominal pad     E4-10    mccd0: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.57, link:T-PP 0.03
+  nominal pad     E4-10    mccd1: poses with any 33/34; index:beyond_45 0.97, index:dorsal_60 0.42, thumb:beyond_45 0.03, link:T-PP 0.02
+  nominal pad     E6-1     mccd0: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.82, link:T-PP 0.03
+  nominal pad     E6-1     mccd1: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.83, link:T-PP 0.03
+  nominal pad     E6-10    mccd0: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.57, link:T-PP 0.03
+  nominal pad     E6-10    mccd1: poses with any 33/34; index:beyond_45 0.97, index:dorsal_60 0.42, thumb:beyond_45 0.03, link:T-PP 0.02
+  hard    pad     baseline mccd0: poses with any 34/34; index:beyond_45 0.87, index:dorsal_60 0.68
+  hard    pad     baseline mccd1: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.87, link:T-PP 0.04, thumb:outside_X 0.02
+  hard    pad     E4-1     mccd0: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.78, link:T-PP 0.03
+  hard    pad     E4-1     mccd1: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.74, link:T-PP 0.03
+  hard    pad     E4-10    mccd0: poses with any 34/34; index:beyond_45 0.98, index:dorsal_60 0.45, link:T-PP 0.03
+  hard    pad     E4-10    mccd1: poses with any 33/34; index:beyond_45 0.97, index:dorsal_60 0.51, link:T-PP 0.03, thumb:beyond_45 0.02
+  hard    pad     E6-1     mccd0: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.78, link:T-PP 0.03
+  hard    pad     E6-1     mccd1: poses with any 34/34; index:beyond_45 1.00, index:dorsal_60 0.74, link:T-PP 0.03
+  hard    pad     E6-10    mccd0: poses with any 34/34; index:beyond_45 0.98, index:dorsal_60 0.45, link:T-PP 0.03
+  hard    pad     E6-10    mccd1: poses with any 33/34; index:beyond_45 0.97, index:dorsal_60 0.51, link:T-PP 0.03, thumb:beyond_45 0.02
+
+held: both tips touch at the end of the hold, the cube moved < 10 mm in the PALM frame from the start of
+lowering to the end of the hold, and no cube-table contact >= 0.05 N during the hold. lift: that palm-frame
+displacement (mm, median over all poses). wrist: wrist angle at the end (rad, median; target 0).
+drift/rot/slipH: over the 1 s hold, medians over held poses (mm, deg, mm). spin: |rotation about the pinch
+axis| over the 0.5 s torque phase (deg). slipT: tip-cube relative displacement over the torque phase (mm).
+pairs: mean contact points per tip-cube pair over the hold, all poses; max over steps. nonprec: mean fraction
+of hold steps with a non-precision object contact >= 0.05 N (D4/D4a at X = 20 from the default hull).
+r: grip ratio (D6), median over held poses. ms/s: wall ms per simulated second (1 core).

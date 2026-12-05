@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import sys
 from multiprocessing import Pool
 from pathlib import Path
@@ -41,6 +42,9 @@ N_SAMPLES = 300_000
 OUT = Path(__file__).resolve().parent / "out"
 REGION = dict(cx=0.19, cy=-0.04, dxy=0.005, yaw_deg=50.0, dyaw_deg=15.0, side=(0.034, 0.040))
 
+WORKERS = int(os.environ.get("ORCA_WORKERS", 6))   # measured: pad variant peaks at 1.9 GB per worker at start-up, 1.1 GB after
+# Scene variant (orca_sim scene_variants.py), e.g. ORCA_VARIANT="wrist=locked,tip_collision=pad"
+VARIANT = dict(kv.split("=") for kv in os.environ.get("ORCA_VARIANT", "").split(",") if kv)
 _G: dict = {}
 
 
@@ -57,7 +61,7 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
 def _env():
     from orca_sim import OrcaHandGrasp
 
-    e = OrcaHandGrasp(side="left", motor_force_limit=CAP)
+    e = OrcaHandGrasp(side="left", motor_force_limit=CAP, **VARIANT)
     e.reset(seed=0)
     return e
 
@@ -83,6 +87,9 @@ def _sample(e, f, n, rng):
 def _init():
     _G["e"] = _env()
     _G["F"] = fingers(_G["e"].model, "left")
+    import ctypes, gc
+    gc.collect()
+    ctypes.CDLL("libc.so.6").malloc_trim(0)   # drop the start-up peak (original model loaded, then the variant)
 
 
 def _set_cube(e, c, yaw, side):
@@ -234,7 +241,7 @@ def run_coverage(n, region, seed, tag):
     OUT.mkdir(exist_ok=True)
     _prepare(0)
     jobs, meta = sample_region(n, region, seed)
-    with Pool(14, initializer=_init) as pool:        # fork: children share the samples
+    with Pool(WORKERS, initializer=_init) as pool:        # fork: children share the samples
         results = pool.map(placement_covered, jobs, chunksize=4)
     rows = []
     for mt, r in zip(meta, results):
@@ -243,7 +250,8 @@ def run_coverage(n, region, seed, tag):
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    lines = [f"region {json.dumps(region)}; placements {n}; placement seed {seed}; joint samples {N_SAMPLES}/finger (seed 0)"]
+    lines = [f"region {json.dumps(region)}; placements {n}; placement seed {seed}; joint samples {N_SAMPLES}/finger (seed 0); "
+             f"variant {VARIANT or 'original scene'}"]
     for x in XS:
         k = sum(r[f"covered_X{int(x)}"] for r in rows)
         lo, hi = wilson(k, n)
@@ -295,4 +303,4 @@ if __name__ == "__main__":
         n = int(sys.argv[2]) if len(sys.argv) > 2 else 600
         region = dict(REGION, **json.loads(sys.argv[3])) if len(sys.argv) > 3 else REGION
         tag = sys.argv[4] if len(sys.argv) > 4 else "proposed"
-        run_coverage(n, region, seed=1 if tag == "proposed" else 2, tag=tag)
+        run_coverage(n, region, seed=int(os.environ.get("ORCA_PLACEMENT_SEED", 1 if tag == "proposed" else 2)), tag=tag)

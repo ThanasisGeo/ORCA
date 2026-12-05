@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import csv
 import json
+import os
+import re
 import sys
 import time
 from multiprocessing import Pool
@@ -38,12 +40,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hand_geometry import PALMAR_LOCAL, fingers  # noqa: E402
 from placement import CAP, OUT, TABLE_Z, _set_cube, scene_check, wilson  # noqa: E402
 
-PAD_MESH = {  # tip collision mesh (our scene) -> whole-assembly mesh file in models/v2/assets/mjcf/left
-    "left_T-DP_T-DP": "T-DP.stl",
-    "left_I-IP_IP": "I-FingerTipAssembly.stl",
-    "left_M-IP_IP": "M-FingerTipAssembly.stl",
-    "left_P-IP_IP": "P-FingerTipAssembly.stl",
-}
 SETTINGS = [
     dict(name="baseline", cone=0, condim=3, impratio=1.0),
     dict(name="E4-1", cone=1, condim=4, impratio=1.0),
@@ -51,43 +47,41 @@ SETTINGS = [
     dict(name="E6-1", cone=1, condim=6, impratio=1.0),
     dict(name="E6-10", cone=1, condim=6, impratio=10.0),
 ]
+_names = os.environ.get("ORCA_SETTINGS", "all")
+if _names != "all":
+    SETTINGS = [x for x in SETTINGS if x["name"] in _names.split(",")]
 LOADS = [dict(name="nominal", mass=0.050, mu=1.0), dict(name="hard", mass=0.150, mu=0.5)]
 SQUEEZE = 0.15          # rad, along J^T n
 TORQUE = 0.002          # N*m about the pinch axis
-STEPS = dict(squeeze=150, lower=2000, hold=500, torque=250)   # 2 ms steps
-# Test fixture, not D3: the table goes 8 cm down at 4 cm/s. Palm-down, the wrist servo (0.3 N*m cap) cannot hold the
-# hand's own weight (gravity load 0.288 N*m) and sags ~0.35 rad, which would put the cube back on a 4 cm table.
-# All cube motion below is measured in the palm frame, so the sag does not count as slip.
-LOWER_DEPTH = 0.08
+# Run configuration (environment variables, so each RESULTS entry can state it):
+#   ORCA_WRIST=actuated|locked  (R6 ran with "actuated"; from R7 on "locked", D15)
+#   ORCA_GEOMS=default,pad      geometries in the hold grid
+#   ORCA_SETTINGS=all|<names>   contact settings in the hold grid
+#   ORCA_LOWER_DEPTH=0.08       table lowering (m) at 4 cm/s. R6 used 0.08 as a test fixture: with the actuated
+#                               wrist the hand sagged ~0.35 rad and a 4 cm table caught the cube. D3 is 0.04.
+WRIST = os.environ.get("ORCA_WRIST", "actuated")
+GEOMS = os.environ.get("ORCA_GEOMS", "default,pad").split(",")
+LOWER_DEPTH = float(os.environ.get("ORCA_LOWER_DEPTH", 0.08))
+STEPS = dict(squeeze=150, lower=int(round(LOWER_DEPTH / 0.04 * 500)), hold=500, torque=250)   # 2 ms steps
+PAD_COS45 = np.cos(np.radians(45.0))
+OUT_TAG = os.environ.get("ORCA_TAG", "")   # suffix for output files
 F_MIN = 0.05
 X_MM = 20.0
 PAD_COS = np.cos(np.radians(60.0))
-WORKERS = 8   # measured: ~1 GB peak per worker with one model -> ~8 GB + ~2 GB parent, inside the 20 GB budget
+WORKERS = int(os.environ.get("ORCA_WORKERS", 6))   # measured: pad variant 1.9 GB peak / 1.1 GB steady per worker
 _G: dict = {}
 
 
 # ---------------------------------------------------------------- models
 def make_env(pad: bool):
+    """The grasp env with the scene variant from orca_sim.scene_variants (tip collision core/pad; wrist per WRIST)."""
     from orca_sim import OrcaHandGrasp
 
-    e = OrcaHandGrasp(side="left", motor_force_limit=CAP)
+    e = OrcaHandGrasp(side="left", motor_force_limit=CAP, wrist=WRIST, tip_collision="pad" if pad else "core")
     e.reset(seed=0)
-    if pad:
-        spec = mujoco.MjSpec.from_file(str(e.scene_path))
-        mdir = Path(e.scene_path).resolve().parents[2] / "models" / "v2" / "assets" / "mjcf" / "left"
-        added = {}
-        for g in spec.geoms:
-            if g.meshname in PAD_MESH:
-                if g.meshname not in added:
-                    name = "pad_" + g.meshname
-                    spec.add_mesh(name=name, file=str(mdir / PAD_MESH[g.meshname]))
-                    added[g.meshname] = name
-                g.meshname = added[g.meshname]
-        m = spec.compile()
-        assert m.ngeom == e.model.ngeom and m.nbody == e.model.nbody
-        m.actuator_forcerange[:] = [-CAP, CAP]
-        e.model, e.data = m, mujoco.MjData(m)
-        e.reset(seed=0)
+    import ctypes, gc
+    gc.collect()
+    ctypes.CDLL("libc.so.6").malloc_trim(0)
     return e
 
 
@@ -221,7 +215,8 @@ def _angle(R1, R0, axis=None):
 def hold_test(e, F, Fdef, q, dirs, p, load):
     m, d = e.model, e.data
     e._palm_body = [b for b in range(m.nbody) if "L-Carpals" in m.body(b).name][0]
-    e._wrist_q = m.jnt_qposadr[m.joint("left_wrist").id]
+    jn = [m.joint(i).name for i in range(m.njnt)]
+    e._wrist_q = m.jnt_qposadr[m.joint("left_wrist").id] if "left_wrist" in jn else None
     tips = {F[n].tip_geom: n for n in q}
     side = p["side"]
     set_mass(e, load["mass"], load["mu"], side)
@@ -264,6 +259,7 @@ def hold_test(e, F, Fdef, q, dirs, p, load):
             cnt = {n: 0 for n in q}
             fn = {n: 0.0 for n in q}
             bad = False
+            cats = set()
             for i in range(d.ncon):
                 con = d.contact[i]
                 if e._obj_geom not in (con.geom1, con.geom2):
@@ -281,14 +277,25 @@ def hold_test(e, F, Fdef, q, dirs, p, load):
                     R = d.xmat[f.tip_body].reshape(3, 3)
                     zl = (R.T @ (con.pos - d.xpos[f.tip_body]))[2]
                     nf = con.frame[:3] if con.geom1 == other else -con.frame[:3]
-                    if (zl < f.z_tip - X_MM / 1000 or (R @ PALMAR_LOCAL) @ nf < PAD_COS) and force[0] >= F_MIN:
-                        bad = True
+                    cosang = (R @ PALMAR_LOCAL) @ nf
+                    if force[0] >= F_MIN:
+                        if zl < f.z_tip - X_MM / 1000:
+                            cats.add(f"{n}:outside_X")
+                        if cosang < PAD_COS:
+                            cats.add(f"{n}:dorsal_60")
+                        if cosang < PAD_COS45:
+                            cats.add(f"{n}:beyond_45")     # sensitivity only (D4a 45 deg); not counted in nonprec
+                        if zl < f.z_tip - X_MM / 1000 or cosang < PAD_COS:
+                            bad = True
                 elif force[0] >= F_MIN:
                     bad = True
+                    cats.add("link:" + re.sub(r"_[0-9a-f]{8}$", "", m.body(m.geom_bodyid[other]).name.removeprefix("left_")))
             for n in q:
                 rec["npair"][n].append(cnt[n])
                 rec["fN"][n].append(fn[n])
             rec["nonprec"] += bad
+            for c in cats:
+                rec.setdefault("cats", {})[c] = rec.setdefault("cats", {}).get(c, 0) + 1
     wall = time.perf_counter() - t0
     pr_end, Rr_end, _ = _palm_rel(e, d)
     Rc = d.xmat[e._obj_body].reshape(3, 3)
@@ -300,7 +307,7 @@ def hold_test(e, F, Fdef, q, dirs, p, load):
     return dict(
         held=held,
         dropped_under_torque=bool(held and 1000 * np.linalg.norm(pr_end - pr_t0) > 10.0),
-        wrist_end_rad=float(d.qpos[e._wrist_q]),
+        wrist_end_rad=float(d.qpos[e._wrist_q]) if e._wrist_q is not None else 0.0,
         table_steps=int(rec.get("table", 0)),
         lift_drift_mm=lift_drift,
         lift_rot_deg=_angle(Rr_t0, Rr_l0),
@@ -313,6 +320,7 @@ def hold_test(e, F, Fdef, q, dirs, p, load):
         pairs_thumb=float(np.mean(rec["npair"]["thumb"])), pairs_index=float(np.mean(rec["npair"]["index"])),
         pairs_max=int(max(max(v) for v in rec["npair"].values())),
         nonprec_frac=rec["nonprec"] / STEPS["hold"],
+        viol=json.dumps({k: round(v / STEPS["hold"], 4) for k, v in sorted(rec.get("cats", {}).items())}),
         r_mean=float(fsum.mean() / (load["mass"] * 9.81 / load["mu"])),
         f_thumb=float(np.mean(rec["fN"]["thumb"])), f_index=float(np.mean(rec["fN"]["index"])),
         ms_per_sim_s=1000 * wall / (total * m.opt.timestep),
@@ -347,6 +355,111 @@ def prepare(poses):
         q_pad, info = seat(e1, F1, p, dirs)
         prep.append(dict(pose=p, q=p["q"], dirs=dirs, q_pad=q_pad, seat=info))
     return prep, (e0, F0, e1, F1)
+
+
+# ---------------------------------------------------------------- Coulomb sanity test
+COULOMB_POSES = list(range(0, 30, 3))      # 10 of the 34 poses, evenly spread
+COULOMB_MASS = 0.100
+RAMP_S = 10.0                               # mu goes 1.0 -> 0 linearly over 10 s
+SLIP_SPEED = 0.020                          # m/s, palm frame, 20 ms average: gross slip (creep is ~0.2-1.5 mm/s)
+WIN = 10                                    # steps (20 ms)
+
+
+def coulomb_test(e, F, q, dirs, p):
+    """Hold the cube (D3 lowering), then lower mu slowly and find where it starts to slide out (gross slip).
+
+    Per step: r = sum of tip normal forces / (m g / mu(t)) (D6), and the Coulomb threshold for the actual contact
+    geometry, r_c = 1 - sum_i N_i (n_i . z) / (m g), n_i the contact normal pushing on the cube (normal forces with
+    an upward component carry part of the weight). Onset = first step where the cube's palm-frame speed, averaged
+    over 20 ms, exceeds 20 mm/s; r and r_c are taken 50 ms before. Coulomb predicts onset at r ~= r_c (earlier if
+    friction also resists a torque); onset clearly below r_c means the model holds more than Coulomb allows.
+    Creep: mean palm-frame speed while 2.5 <= r <= 3.5 (inside the D6 reward band, far from slip).
+    """
+    m, d = e.model, e.data
+    tips = {F[n].tip_geom: n for n in q}
+    set_mass(e, COULOMB_MASS, 1.0, p["side"])
+    place(e, F, q, p["c"], p["yaw"], p["side"])
+    d.ctrl[:] = d.qpos[e._act_qpos]
+    for name in q:
+        f = F[name]
+        d.ctrl[f.actuators] = np.clip(q[name] + SQUEEZE * dirs[name], *m.actuator_ctrlrange[f.actuators].T)
+    home = e._table_home.copy()
+    mg = COULOMB_MASS * 9.81
+    force = np.zeros(6)
+    pre = STEPS["squeeze"] + STEPS["lower"] + 250
+    n_ramp = int(RAMP_S / m.opt.timestep)
+    hist, pos, creep, other_contact, onset = [], [], [], False, None
+    for k in range(pre + n_ramp):
+        if STEPS["squeeze"] <= k < STEPS["squeeze"] + STEPS["lower"]:
+            d.mocap_pos[e._table_mocap] = home - [0, 0, LOWER_DEPTH * (k - STEPS["squeeze"] + 1) / STEPS["lower"]]
+        mu = 1.0 if k < pre else max(1.0 - (k - pre) / n_ramp, 1e-3)
+        m.geom_friction[e._obj_geom, 0] = mu
+        mujoco.mj_step(m, d)
+        if k < pre:
+            continue
+        sumN, up = 0.0, 0.0
+        for i in range(d.ncon):
+            con = d.contact[i]
+            if e._obj_geom not in (con.geom1, con.geom2):
+                continue
+            other = con.geom2 if con.geom1 == e._obj_geom else con.geom1
+            mujoco.mj_contactForce(m, d, i, force)
+            if other in tips:
+                n_on_obj = con.frame[:3] if con.geom2 == e._obj_geom else -con.frame[:3]
+                sumN += force[0]
+                up += force[0] * n_on_obj[2]
+            elif force[0] >= F_MIN:
+                other_contact = True
+        hist.append((mu, sumN * mu / mg, 1.0 - up / mg))
+        pos.append(_palm_rel(e, d)[0])
+        if len(pos) > WIN:
+            v = np.linalg.norm(pos[-1] - pos[-1 - WIN]) / (WIN * m.opt.timestep)
+            if 2.5 <= hist[-1][1] <= 3.5:
+                creep.append(v)
+            if v > SLIP_SPEED:
+                onset = hist[max(0, len(hist) - 26)]
+                break
+    mu_, r_, rc_ = onset if onset else (np.nan, np.nan, np.nan)
+    return dict(other_contact=other_contact, mu=mu_, r=r_, rc=rc_,
+                creep_mm_s=1000 * float(np.mean(creep)) if creep else np.nan)
+
+
+def coulomb():
+    poses = load_poses()
+    sel = [poses[i] for i in COULOMB_POSES]
+    pad = "pad" in GEOMS
+    prep, (e0, F0, e1, F1) = prepare(sel)
+    e, F = (e1, F1) if pad else (e0, F0)
+    rows = []
+    for imp in (1.0, 10.0):
+        apply_setting(e, F, dict(name=f"E4-{imp:g}", cone=1, condim=4, impratio=imp), True)
+        for pi, pr in zip(COULOMB_POSES, prep):
+            r = coulomb_test(e, F, pr["q_pad"] if pad else pr["q"], pr["dirs"], pr["pose"])
+            rows.append(dict(impratio=imp, pose=pi, **r))
+    with open(OUT / f"simval_coulomb{OUT_TAG}.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    lines = [f"Coulomb sanity test: wrist {WRIST}, geometry {'pad' if pad else 'default'}, elliptic condim 4, multi-CCD on; "
+             f"cube {COULOMB_MASS * 1000:.0f} g; mu ramped 1 -> 0 over {RAMP_S:.0f} s after the D3 lift; poses {COULOMB_POSES}",
+             f"onset = palm-frame speed > {SLIP_SPEED * 1000:.0f} mm/s (20 ms average); r, r_c 50 ms before. "
+             "r_c = Coulomb threshold for the actual normals.",
+             f"{'impratio':>8} {'r median':>8} {'r min':>6} {'r max':>6} {'r_c median':>10} {'r/r_c median':>12} {'min':>5} {'max':>5} "
+             f"{'mu median':>9} {'creep mm/s (r 2.5-3.5)':>23}"]
+    for imp in (1.0, 10.0):
+        R = [r for r in rows if r["impratio"] == imp]
+        r_ = np.array([x["r"] for x in R])
+        ratio = r_ / np.array([x["rc"] for x in R])
+        lines.append(f"{imp:8g} {np.nanmedian(r_):8.2f} {np.nanmin(r_):6.2f} {np.nanmax(r_):6.2f} "
+                     f"{np.nanmedian([x['rc'] for x in R]):10.2f} {np.nanmedian(ratio):12.2f} {np.nanmin(ratio):5.2f} "
+                     f"{np.nanmax(ratio):5.2f} {np.nanmedian([x['mu'] for x in R]):9.3f} "
+                     f"{np.nanmedian([x['creep_mm_s'] for x in R]):23.2f}")
+        lines.append(f"{'':8} per pose r/r_c: {', '.join(f'{v:.2f}' for v in ratio)}; "
+                     f"non-tip contact >= 0.05 N during the ramp: {sum(x['other_contact'] for x in R)}/{len(R)}; "
+                     f"no onset: {int(np.isnan(r_).sum())}")
+    txt = "\n".join(lines)
+    print(txt)
+    (OUT / f"simval_coulomb{OUT_TAG}.txt").write_text(txt + "\n")
 
 
 # ---------------------------------------------------------------- commands
@@ -414,7 +527,7 @@ def geometry():
                            for pr in prep)) + "/34 at X = 20")
     txt = "\n".join(lines)
     print(txt)
-    (OUT / "simval_geometry.txt").write_text(txt + "\n")
+    (OUT / f"simval_geometry{OUT_TAG}.txt").write_text(txt + "\n")
 
 
 def _with_ztip(f, z):
@@ -428,14 +541,14 @@ def hold(n_poses=None):
     del e0, e1, F1          # free the parent's models before the workers start
     t0 = time.time()
     rows = []
-    for pad in (False, True):   # one pool per geometry, so each worker holds one model
+    for pad in [g == "pad" for g in GEOMS]:   # one pool per geometry, so each worker holds one model
         jobs = [(si, mc, pad, pi, li) for si in range(len(SETTINGS)) for mc in (False, True)
                 for pi in range(len(prep)) for li in range(len(LOADS))]
         with Pool(WORKERS, initializer=_init, initargs=(prep, pad, F0)) as pool:
             rows += pool.map(_job, jobs, chunksize=4)
     print(f"{len(rows)} sims in {time.time() - t0:.0f} s")
     tag = "" if n_poses is None else f"_n{n_poses}"
-    with open(OUT / f"simval_hold{tag}.csv", "w", newline="") as fh:
+    with open(OUT / f"simval_hold{OUT_TAG}{tag}.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -448,7 +561,7 @@ def summarize(rows, tag=""):
         lines.append(f"\nload {load['name']}: {load['mass'] * 1000:.0f} g, mu {load['mu']}; torque {TORQUE * 1000:.0f} mN*m about the pinch axis")
         lines.append(f"{'geometry':<8} {'setting':<9} {'mccd':<4} {'held':>5} {'95% CI':>11} {'lift':>5} {'wrist':>5} {'drift':>6} {'rot':>5} "
                      f"{'slipH':>6} {'spin|med':>8} {'spin|p90':>8} {'slipT':>6} {'pairs T/I':>9} {'max':>3} {'nonprec':>7} {'r':>5} {'ms/s':>6}")
-        for geo in ("default", "pad"):
+        for geo in GEOMS:
             for s in SETTINGS:
                 for mc in (0, 1):
                     R = [r for r in rows if r["load"] == load["name"] and r["geometry"] == geo
@@ -468,6 +581,23 @@ def summarize(rows, tag=""):
                         f"{med('slip_torque_mm'):6.2f} {med('pairs_thumb', R, np.mean):4.1f}/{med('pairs_index', R, np.mean):<4.1f} "
                         f"{max(r['pairs_max'] for r in R):>3} {med('nonprec_frac', R, np.mean):7.3f} {med('r_mean'):5.2f} "
                         f"{np.median([r['ms_per_sim_s'] for r in R]):6.1f}")
+    lines.append("\nNon-precision breakdown (mean fraction of hold steps, over all poses; categories >= 0.01;"
+                 " beyond_45 = D4a sensitivity at 45 deg, not counted as a violation):")
+    for load in LOADS:
+        for geo in GEOMS:
+            for s_ in SETTINGS:
+                for mc in (0, 1):
+                    R = [r for r in rows if r["load"] == load["name"] and r["geometry"] == geo
+                         and r["setting"] == s_["name"] and r["multiccd"] == mc]
+                    if not R:
+                        continue
+                    agg = {}
+                    for r in R:
+                        for k, v in json.loads(r["viol"]).items():
+                            agg[k] = agg.get(k, 0.0) + v / len(R)
+                    nz = sum(1 for r in R if json.loads(r["viol"]))
+                    lines.append(f"  {load['name']:<7} {geo:<7} {s_['name']:<8} mccd{mc}: poses with any {nz}/{len(R)}; "
+                                 + ", ".join(f"{k} {v:.2f}" for k, v in sorted(agg.items(), key=lambda kv: -kv[1]) if v >= 0.01))
     lines.append("\nheld: both tips touch at the end of the hold, the cube moved < 10 mm in the PALM frame from the start of")
     lines.append("lowering to the end of the hold, and no cube-table contact >= 0.05 N during the hold. lift: that palm-frame")
     lines.append("displacement (mm, median over all poses). wrist: wrist angle at the end (rad, median; target 0).")
@@ -478,7 +608,7 @@ def summarize(rows, tag=""):
     lines.append("r: grip ratio (D6), median over held poses. ms/s: wall ms per simulated second (1 core).")
     txt = "\n".join(lines)
     print(txt)
-    (OUT / f"simval_hold{tag}.txt").write_text(txt + "\n")
+    (OUT / f"simval_hold{OUT_TAG}{tag}.txt").write_text(txt + "\n")
 
 
 if __name__ == "__main__":
@@ -487,6 +617,8 @@ if __name__ == "__main__":
         masscheck()
     elif cmd == "geometry":
         geometry()
+    elif cmd == "coulomb":
+        coulomb()
     elif cmd == "summarize":
         summarize([{k: (v == "True" if v in ("True", "False") else float(v) if k not in ("setting", "geometry", "load") else v)
                     for k, v in r.items()}

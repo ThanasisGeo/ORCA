@@ -1,0 +1,6 @@
+hand mass distal to the wrist: 0.487 kg (17 bodies)
+open pose, no cube: tau = +0.285 N*m; MuJoCo qfrc_bias at the wrist -0.285 N*m
+34 pinch poses, cube   0 g: |tau| median 0.288, max 0.291 N*m
+34 pinch poses, cube  50 g: |tau| median 0.340, max 0.345 N*m
+34 pinch poses, cube 150 g: |tau| median 0.444, max 0.455 N*m
+T_static (hand + 150 g, worst pose) = 0.455 N*m; with a 2x margin for acceleration and squeeze transients: >= 0.91 N*m (the sim's cap is 0.30 N*m)

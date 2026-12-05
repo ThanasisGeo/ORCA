@@ -1,0 +1,7 @@
+Coulomb sanity test: wrist locked, geometry pad, elliptic condim 4, multi-CCD on; cube 100 g; mu ramped 1 -> 0 over 10 s after the D3 lift; poses [0, 3, 6, 9, 12, 15, 18, 21, 24, 27]
+onset = palm-frame speed > 20 mm/s (20 ms average); r, r_c 50 ms before. r_c = Coulomb threshold for the actual normals.
+impratio r median  r min  r max r_c median r/r_c median   min   max mu median  creep mm/s (r 2.5-3.5)
+       1     1.57   0.94   3.57       1.21         1.29  1.01  1.96     0.150                    1.39
+         per pose r/r_c: 1.36, 1.09, 1.31, 1.28, 1.96, 1.36, 1.13, 1.01, 1.08, 1.77; non-tip contact >= 0.05 N during the ramp: 0/10; no onset: 0
+      10     1.06   0.91   1.30       0.95         1.10  0.94  1.32     0.093                    0.18
+         per pose r/r_c: 1.19, 1.02, 1.20, 1.07, 1.12, 1.32, 0.94, 1.00, 1.21, 1.04; non-tip contact >= 0.05 N during the ramp: 0/10; no onset: 0
