@@ -8,3 +8,9 @@ orcahand_hardware/
 
 # Personal RL sandbox, not part of the project
 rl_playground/
+
+# Python caches
+__pycache__/
+
+# Large regenerable analysis output (python -m precision.stagec reach 2000)
+grasp_rl/precision/out/stagec_reach.csv

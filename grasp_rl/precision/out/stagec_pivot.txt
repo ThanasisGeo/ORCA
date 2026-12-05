@@ -1,0 +1,2 @@
+palm-down (table 4 cm down), R2 poses valid at the start: 34/34; reachable rotation about the pinch line (deg): median 25, min 0, max 65; >= 90 deg in 0%
+palm-up, 2-finger poses from reach (first 300): valid at the start 300; reachable rotation (deg): median 70, min 5, max 360; >= 90 deg in 39%

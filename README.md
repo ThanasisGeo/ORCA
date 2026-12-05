@@ -9,6 +9,25 @@ then the table is removed. **Success = the object is still held 2.5 s later.** O
 in shape, size, mass and friction. The policy is *residual*: it learns small corrections on
 top of a hand-coded grasp, so it starts from something that already works.
 
+## Next goal: precision grasping and in-hand manipulation (in progress)
+
+The new goal is to hold the object **with the fingertips only** (no palm, no proximal
+phalanges), and then turn it in the hand. We do **not** attempt this with RL from scratch.
+A colleague doubts that pure RL can do it, and nothing here depends on that claim being
+wrong. The approach:
+
+1. **Stage A, precision pick.** A *scripted* fingertip pinch (computed from the object's
+   faces with per-finger IK) does the grasp, and a *residual* PPO policy learns corrections
+   on top. The table is lowered slowly until the object hangs from the fingertips.
+2. **Stage B, perturbation.** The table is removed all at once, as in the original task.
+3. **Stage C, in-hand rotation.** Episodes *start* from a cache of stable fingertip grasps
+   produced in Stage A, so the policy doesn't have to discover a grasp before it can learn
+   to rotate.
+
+Results say which parts are scripted and which are learned. Definitions are in
+[`DECISIONS.md`](DECISIONS.md), and every result, with seeds and confidence intervals, is in
+[`RESULTS.md`](RESULTS.md). The precision-grasp tools are in `grasp_rl/precision/`.
+
 ## What's in this repo
 
 | Folder | What it is |

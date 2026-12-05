@@ -1,0 +1,316 @@
+# Decisions: precision grasping and in-hand manipulation
+
+Every definition that a run depends on is written here **before** the run and is not changed
+afterwards without approval. Each entry has a status:
+
+- **DECIDED**: approved; date and who approved it.
+- **PROPOSED**: written for approval; nothing that depends on it has been run.
+- **OPEN**: a question that needs an answer first.
+- **ON HOLD**: deliberately postponed.
+
+Measured facts behind the proposals are in [RESULTS.md](RESULTS.md) (R0–R5).
+From Phase 2 on, every result cites the commit it ran on. The code for
+the definitions is in `grasp_rl/precision/`.
+
+---
+
+## D0. Approach (DECIDED, 2026-12-05, Michalis)
+
+Not RL from scratch. We start from a **scripted precision grasp** and add a **residual RL
+policy** on top of it (Stage A). Manipulation episodes (Stage C) start from a **cache of
+stable fingertip grasps**. Reports state which parts are scripted and which are learned.
+
+*Revised 2026-12-05 (Michalis):* the Stage C cache is **not** built from Stage A. Stage A is
+palm-down; Stage C is palm-up (R5). How the palm-up cache is built is proposed in D14.
+
+## D1. Working rules (DECIDED, 2026-12-05, Michalis)
+
+- Definitions go in this file before any run that depends on them.
+- Before any training run longer than 30 min, we write down the config, the expected
+  runtime (from measured throughput) and go/no-go criteria, and wait for approval.
+- Hypotheses are labelled as hypotheses until tested.
+- Every result goes in RESULTS.md, with the config, seeds, number of evaluation episodes and
+  95% CIs.
+- Changes to a definition, the observation or action space, or simulator parameters need
+  approval first.
+- Nothing is committed until Michalis says so. *The approved Phase 1 state was committed on
+  2026-12-05 at his instruction.*
+
+## D2. Compute budget (DECIDED, 2026-12-05, Michalis)
+
+- At most 18 CPU threads (4 of 22 always left free) and 20 GB of RAM.
+- **12 training workers** is the standard: about 16 GB and 16 threads. Measured throughput
+  is in RESULTS.md R0.
+- Evaluation uses a separate, fixed set of environments (see D9).
+
+## D3. How the object is lifted in Stage A (DECIDED, 2026-12-05, Michalis)
+
+The hand stays fixed and the **table is lowered slowly**. Dropping the table all at once
+(the old task) is the **Stage B perturbation test**. A movable mount is out of scope.
+
+| Item | Value |
+|---|---|
+| Grasp phase | 0 – 1.5 s (150 steps), table at its normal height |
+| Lowering | starts at 1.5 s, **4 cm/s** (0.4 mm per 10 ms step), linear |
+| Final depth | **4 cm** below the start, reached at 2.5 s, then the table stays there |
+| Hold window | 2.5 – 4.0 s (**T = 1.5 s**); episodes are 400 steps |
+
+Phase 2 also checks that results don't depend on the lowering speed: 2 cm/s against 4 cm/s.
+**Hypothesis until then:** 4 cm/s is slow enough to count as quasi-static.
+
+## D4. Fingertip contact: the distal-X rule (DECIDED, 2026-12-05, Michalis)
+
+A hand–object contact is a **fingertip contact** if both of these hold:
+
+1. **Distal-X:** the contact point lies within the last **X = 20 mm** of the tip link,
+   measured along the link's long axis (body-frame z) from the distal end of its collision
+   hull.
+2. **Pad side (D4a):** the contact normal, pointing from the finger to the object, is
+   within **60°** of the pad normal (−x in the tip-link frame).
+
+Every other hand–object contact is **non-precision**: palm, thumb base links, abduction
+links, proximal phalanges, the tip link outside the distal X, and **`tip_dorsal`**
+(distal-X passes but the pad-side condition fails). All Stage A results are reported at
+X = 20 mm and at 15 and 25 mm.
+
+**Pad-angle sensitivity (2026-12-05, Michalis).** The angle stays **60°**. The pinches found
+in R4 sit at a median of 45° and a maximum of 60° from the pad normal, so **all Stage A
+metrics are also reported with a 45° limit** as a sensitivity check.
+
+| Finger | Tip body (collision geom id) | z_tip | Fingertip region at X = 20 mm |
+|---|---|---|---|
+| Thumb | `left_T-DP` (9); a real distal phalanx, the thumb has an IP joint | 30.5 mm | z ≥ 10.5 mm |
+| Index | `left_I-FingerTipAssembly` (15); intermediate + distal, fused | 45.3 mm | z ≥ 25.3 mm |
+| Middle | `left_M-FingerTipAssembly_34af…` (20) | 45.3 mm | z ≥ 25.3 mm |
+| Ring | `left_M-FingerTipAssembly_424a…` (25) (uses the M- meshes; identified by joint `r-pip`) | 45.3 mm | z ≥ 25.3 mm |
+| Pinky | `left_P-FingerTipAssembly` (30) | 38.3 mm | z ≥ 18.3 mm |
+
+**Basis for X = 20 mm (R1):**
+- The real ORCA has no DIP joint on fingers 2–5.
+- The silicone pad bulge covers the last ~20 mm of each tip link.
+- The real fingertip sensor (one FSR, RP-C7.6-ST) sits inside that region.
+
+### D4b. Known model fidelity issue (finding; changes nothing)
+
+Contacts use the convex hull of the inner black part, about 5–7 mm inside the visible pad
+on fingers 2–5, and more at the thumb tip (R1). Upstream has not fixed this (R3). Phase 2.1
+tests a pad-shaped collision variant; the default stays unchanged.
+
+**Note for a future student policy.** The real fingertip sensor is a single FSR at the pad
+centre. At the pad angles our pinches use (median 45°, up to 60°; R4), contact is unlikely
+to load the FSR centre. A policy trained on the privileged `tip_force` signal (D5) may get
+little or no signal from the real sensor at those angles.
+
+## D5. Tactile observations (DECIDED, 2026-12-05, Michalis)
+
+The simulation has no sensors, and we are not adding sensor sites. These are computed from
+MuJoCo contact data and labelled **privileged**:
+
+- `tip_force[k]`: the sum of contact normal forces between the object and tip link k, over
+  the contacts that pass D4 (distal-X and pad side) (N).
+- `tip_contact[k]`: 1 if `tip_force[k]` ≥ 0.05 N.
+
+## D6. Stage A success: precision pick (DECIDED with changes, 2026-12-05, Michalis)
+
+**Headline success.** All of these hold over the hold window (2.5–4.0 s):
+
+1. **Lifted:** the object's lowest point stays ≥ **h = 2 cm** above the table top at
+   **every** step.
+2. **Thumb + at least one other finger:** `tip_contact[thumb] = 1` and at least one other
+   `tip_contact[k] = 1` on **≥ 95% of hold-window steps**.
+3. **No non-precision contact:** no non-precision hand–object contact carrying ≥ 0.05 N on
+   **≥ 95% of hold-window steps**.
+4. **Force limit:** the total hand–object normal force stays ≤ **F_max = 10 N** at every
+   step.
+5. **Not dropped:** the episode did not end early.
+
+**Also reported:**
+- The **strict** version, where rules 2 and 3 must hold on every hold-window step.
+- Per episode, the **longest run of consecutive steps** that break rule 2, and the same for
+  rule 3.
+
+**Note on F_max.** In a two-finger pinch, F_max cannot be the binding limit. The thumb can
+push at most about 4.2 N (static estimate, R2, a hypothesis until Phase 2), so the total is
+at most about 8.4 N. F_max stays as a safety bound for three-finger grasps and for
+non-precision squeezes.
+
+**Grip-force ratio** (logged; D10):
+
+  r = Σ fingertip normal forces / (m·g/μ)
+
+r = 1 is the slip limit of an ideal pinch. The Stage A reward's force band is defined on r,
+not on newtons: **1.3 ≤ r ≤ 3** (proposed by Michalis; the exact reward terms are fixed at
+Phase 3).
+
+## D7. Stage C success: in-hand rotation (ON HOLD, 2026-12-05, Michalis)
+
+Not scoped yet; stays on hold until **after Phase 2.1**. A 90° turn about the palm normal with fingertips only probably needs
+finger gaiting, so three-finger grasps. Reachability results for the scoping are in R5:
+
+- palm-up three-finger reachability;
+- two-finger rotation about the pinch axis as an alternative.
+
+Earlier proposal, kept for reference: θ ≥ 90° about the palm normal, d ≤ 2 cm drift, no
+drop, fingertip-only contact, 6 s.
+
+## D8. Stage A object range, curriculum and placement (DECIDED, 2026-12-05, Michalis)
+
+**Curriculum (DECIDED, 2026-12-05, Michalis):**
+
+| Stage | Mass | μ | Cube side |
+|---|---|---|---|
+| A0 (start) | 20–100 g | 0.8–1.2 | 34–40 mm |
+| A1 | 20–150 g | 0.6–1.2 | 34–40 mm |
+| A2 (full range) | 20–150 g | 0.5–1.2 | 34–40 mm |
+
+Move to the next stage when the selection-seed success rate is ≥ **80%**. The force
+margins in R2 (for example, the median pose holds ≥ 242 g at μ 0.5) are **static
+hypotheses** until Phase 2 measures the forces in simulation.
+
+**Cube placement (DECIDED, 2026-12-05, Michalis).** Evidence in RESULTS.md R4. The first
+proposal (yaw 50° ± 15°) reached only **83.1%** coverage, below the 90% bar. Approved
+region:
+
+- centre **(0.19, −0.04) m ± 5 mm** in x and y;
+- yaw **45° ± 10°** (yaw = direction from the thumb face to the index face);
+- side 34–40 mm.
+
+**92.5%** of placements (95% CI 90.7–94.0%; 1,000 fresh placements) have at least one
+thumb–index pose that passes D4 + D4a.
+
+- Placements are **not filtered**. Each episode logs a **`static_feasible`** flag, the
+  result of the R4 placement check for that cube.
+- Stage A success is reported **over all episodes** and **over the `static_feasible`
+  episodes**.
+- If the simulator settings chosen after Phase 2.1 change the collision geometry, the R4
+  search is run again and the region is updated before the scripted baseline (Phase 2.2).
+
+## D9. Evaluation protocol (DECIDED, 2026-12-05, Michalis)
+
+| Item | Value |
+|---|---|
+| Selection seeds | `reset(seed=100_000 + i)`, i = 0…199 (**200 episodes**). Used only to choose checkpoints and configs. |
+| Test seeds | `reset(seed=900_000 + i)`, i = 0…499 (**500 episodes**). Used only for reported numbers, and only for final configs. |
+| Training seeds | 0, 1, 2 (**3 seeds** for every final config). SB3 seeds training envs `seed + worker`; no range overlaps the evaluation ranges. |
+| Policy | deterministic (mean action) |
+| Eval environments | a separate set, built fresh from the config. Observation normalisation is frozen. |
+| CIs | **Wilson** 95% interval for every success rate |
+| Paired comparisons (same test seeds) | **exact McNemar** on success/failure. **Paired bootstrap** (10 000 resamples) for continuous metrics. |
+| Across training seeds | each seed, plus the pooled rate with a Wilson CI. The spread across seeds is reported separately. |
+
+## D10. Logged physical metrics, per episode (DECIDED, 2026-12-05, Michalis)
+
+All metrics are computed over the hold window and over the whole episode, at X = 15, 20 and
+25 mm:
+
+- max and mean normal force per finger (N);
+- **grip-force ratio r** (D6): mean and maximum over the hold window;
+- fraction of steps with any non-precision contact, split into: palm, thumb base, proximal,
+  tip outside distal X, and `tip_dorsal`;
+- **longest consecutive violation** of D6 rule 2 and of D6 rule 3 (steps);
+- number of fingertip contacts (mean, minimum);
+- **slip:** the tangential relative velocity at each fingertip contact, integrated into a
+  slip distance per contact (mm). The episode value is the maximum over contacts;
+- object rotation since the start of the hold window (deg), and object angular speed
+  (max, rad/s);
+- object drift relative to the palm (mm);
+- **time to grasp:** the first step with the thumb and one other tip in contact;
+- **time to lift:** the first step with the object bottom ≥ h above the table;
+- failure phase: approach, closure, lift, hold, or rotation (Stage C).
+
+## D11. Stage A teacher policy: observations and actions (DECIDED with changes, 2026-12-05, Michalis)
+
+**Actions (D11a, DECIDED):**
+- The wrist is frozen: its **actuator target is fixed at 0**. The joint and its actuator
+  stay in the model; the joint is not removed or locked. The actuator is a position servo
+  (kp 2, force cap 0.3 N·m), so the wrist can still bend under load.
+- The residual has **16 dimensions** (thumb 4, and abduction, MCP and PIP for each of the
+  four fingers), scaled to **±0.15 rad**, added to the scripted joint targets.
+
+**Observations.** All in the **palm frame** (`left_L-Carpals` body) unless noted. **(P)**
+marks privileged information. *Changed 2026-12-05 (Michalis):* because the wrist is held by
+its actuator and can still bend under load, its **angle and velocity are observed** (113-d).
+
+| Group | Size |
+|---|---|
+| joint positions (16 fingers + wrist) | 17 |
+| joint velocities (16 fingers + wrist) | 17 |
+| scripted target (this step) | 16 |
+| previous residual action | 16 |
+| object position (P) | 3 |
+| object orientation as 6D rotation, the first two columns of R (P) | 6 |
+| object linear velocity (P) | 3 |
+| object angular velocity (P) | 3 |
+| object half-extents (P) | 3 |
+| **object mass (P)** | 1 |
+| **object friction μ (P)** | 1 |
+| fingertip pad points relative to the object, 5 × 3 (P) | 15 |
+| `tip_force`, 5 (P, D5) | 5 |
+| `tip_contact`, 5 (P, D5) | 5 |
+| table height relative to the palm | 1 |
+| time fraction | 1 |
+| **Total** | **113** |
+
+## D12. Simulator settings (current values; changes need approval)
+
+- Every collision geom has condim 3.
+- Friction cone pyramidal, `impratio` 1, `noslip` off.
+- Timestep 2 ms, frame skip 5.
+- Position actuators kp 2, force limit 0.3 N·m (config).
+- Object friction (μ, 0.005, 0.0001) with priority 1.
+- Upstream `main` has the same values (R3).
+
+## D13. Phase 2 plan (DECIDED, 2026-12-05, Michalis)
+
+Order: **2.1 (with 2.3) → stop for the D12 decision → R4 again if needed → 2.2.**
+
+**2.1 Simulator validation.** Settings on the tip and object geoms:
+
+| Setting | Cone | condim | `impratio` |
+|---|---|---|---|
+| baseline (current D12) | pyramidal | 3 | 1 |
+| E4-1 | elliptic | 4 | 1 |
+| E4-10 | elliptic | 4 | 10 |
+| E6-1 | elliptic | 6 | 1 |
+| E6-10 | elliptic | 6 | 10 |
+
+**No pyramidal cone with `impratio` 10** (MuJoCo advises against it). Each setting runs
+with the **`multiccd`** flag off and on, and with the default collision geometry and the
+**pad-mesh variant**.
+
+- **Pad-mesh variant (test only, approved 2026-12-05):** the tip collision geom uses the
+  whole `*-FingerTipAssembly` mesh from `models/v2/left.mjcf`. Only the mesh is taken; that
+  file's joints and ranges are not used. The default model stays unchanged.
+- **Measured for every setting:**
+  - the number of contact points per fingertip–object pair;
+  - slip and spin of a held cube, under gravity and a small applied torque;
+  - whether the 34 R2/R4 pinch poses still hold statically.
+- **2.3 Mass randomisation**, checked in the same phase: when mass is randomised,
+  `body_inertia` is scaled by the same factor and `mj_setConst` is called afterwards;
+  `body_invweight0` is shown before and after.
+
+**Then stop.** I propose D12 simulator settings; Michalis decides before 2.2.
+
+**After the D12 decision.** If the chosen settings change the collision geometry, the R4
+placement search is run again and the D8 region is updated before 2.2.
+
+**2.2 Scripted precision grasp.**
+- Per placement: preshape → approach → close past contact, with enough position error to
+  produce the grip force that R2 assumed.
+- Log how far the cube moves on the table during closing.
+- The script is tuned on the **selection seeds only** (D9).
+- The go/no-go number is the **D6 headline success, ≥ 30%**, on the **500 test seeds**, with
+  a Wilson CI and all D10 metrics.
+
+Anything expected to run longer than 30 min is sent for approval first (D1).
+
+## D14. Stage C palm-up grasp cache (PROPOSED, 2026-12-05, Michalis)
+
+The Stage C cache is built palm-up, not from Stage A:
+
+1. Take the statically valid three-finger poses from R5 (594 at cube side 36 mm).
+2. Settle each in simulation for **1 s** with fixed joint targets.
+3. Keep a pose if the cube is **not dropped**, contact stays **fingertip-only** (D4), and the
+   cube **drifts < 5 mm**.
+
+Nothing is built before Phase 2.1 is done and D7 is scoped.

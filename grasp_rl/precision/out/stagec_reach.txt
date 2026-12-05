@@ -1,0 +1,7 @@
+palm-up mount check: index tip moves +17.9 mm in z for +0.5 rad MCP flexion
+cube side 36 mm; candidate cube poses 2000 (from opposed thumb/index pad pairs); joint samples 200k/finger
+  2-finger (thumb + index) valid: 790/2000 = 39.5% (Wilson 37.4%-41.7%)
+  3-finger (thumb + index + middle) valid: 594/2000 = 29.7% (Wilson 27.7%-31.7%)
+  failures (2-finger, last check per pose): {'cube touches another link': 23, 'no thumb/index face contact': 1177, 'penetration > 1 mm': 7, 'contact outside distal X': 3}
+  failures (3-finger, last check per pose): {'cube touches another link': 18, 'no thumb/index face contact': 1177, 'penetration > 1 mm': 5, 'no middle contact on the index face': 203, 'contact outside distal X': 2, 'contact not on the pad side (D4a)': 1}
+  3-finger cube centres in the palm frame (mm): x 9..62, y 31..87, z 14..73; ring/pinky curled in 0/594

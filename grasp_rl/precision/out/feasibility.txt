@@ -1,0 +1,32 @@
+samples per finger 60000; pads at cube height: thumb 32620, index 40189, middle 38249
+
+== 2f, cube side 34-40 mm: 34 valid pinch poses; checks: {'pad not facing the face': 147812, 'gap not a 34-40 mm cube': 2868, 'touching point outside the distal 20 mm': 168, 'ok': 34, 'cube touches a tip outside the distal 20 mm': 16, 'cube touches a non-pinching link': 3}
+   cube side 34.0..39.2 mm (median 36.1)
+   cube centre x 0.181..0.204, y -0.052..-0.033; pinch direction 35..66 deg; contact height 13..28 mm above the table
+   Nmax_thumb   (N): median 4.21, best 5.50
+   Nmax_index   (N): median 9.83, best 10.70
+   heaviest cube (g) per mu: median over poses | best pose | share of poses holding 150 g with safety x2
+     mu 0.5:   242 |   510 | 38%
+     mu 0.6:   283 |   612 | 47%
+     mu 0.7:   335 |   699 | 59%
+     mu 0.8:   392 |   770 | 79%
+     mu 0.9:   448 |   820 | 91%
+     mu 1.0:   505 |   879 | 94%
+     mu 1.1:   561 |   949 | 100%
+     mu 1.2:   618 |   993 | 100%
+
+== 3f, cube side 34-40 mm: 1 valid pinch poses; checks: {'pad not facing the face': 147660, 'gap not a 34-40 mm cube': 2840, 'touching point outside the distal 20 mm': 165, 'no middle tip on the same face': 26, 'contacts too far apart along the face': 14, 'ok': 1}
+   cube side 34.5..34.5 mm (median 34.5)
+   cube centre x 0.199..0.199, y -0.030..-0.030; pinch direction 37..37 deg; contact height 23..23 mm above the table
+   Nmax_thumb   (N): median 1.70, best 1.70
+   Nmax_index   (N): median 10.20, best 10.20
+   Nmax_middle  (N): median 9.78, best 9.78
+   heaviest cube (g) per mu: median over poses | best pose | share of poses holding 150 g with safety x2
+     mu 0.5:    97 |    97 | 0%
+     mu 0.6:   108 |   108 | 0%
+     mu 0.7:   147 |   147 | 0%
+     mu 0.8:   208 |   208 | 0%
+     mu 0.9:   269 |   269 | 0%
+     mu 1.0:   331 |   331 | 100%
+     mu 1.1:   392 |   392 | 100%
+     mu 1.2:   453 |   453 | 100%
