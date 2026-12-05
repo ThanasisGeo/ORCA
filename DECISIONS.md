@@ -144,7 +144,7 @@ Phase 3).
 
 ## D7. Stage C success: in-hand rotation (ON HOLD, 2026-12-05, Michalis)
 
-Not scoped yet; stays on hold until **after Phase 2.1**. A 90° turn about the palm normal with fingertips only probably needs
+Not scoped yet; stays on hold until **after Phase 2.1**. Stage C runs on **CPU MuJoCo** (no NVIDIA GPU on the lab PC); nothing from upstream's MJX branch is used. A 90° turn about the palm normal with fingertips only probably needs
 finger gaiting, so three-finger grasps. Reachability results for the scoping are in R5:
 
 - palm-up three-finger reachability;

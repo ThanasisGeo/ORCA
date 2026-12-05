@@ -201,6 +201,7 @@ fingers straight; "palmar direction" is how the index tip moves when its MCP fle
 | Training | PPO in JAX/Flax, 1,024 parallel envs. **6.55 M steps** (100 updates); the script's default is 50 M. |
 | What it achieves | The history logs only reward per step and mean alignment (the cosine between the red face and up, averaged over all rollout steps). Mean alignment rose from −0.15 to a **peak of 0.15** (update 96) and ended at 0.13. Success needs alignment ≥ 0.966 (15°). **No success rate is recorded.** A mean alignment of 0.13 corresponds to an average angle of about 82° from up: the policy has learned a small bias toward the goal, not the task. |
 | GPU | Training needs the MJX path (`mujoco-mjx`, `jax`, `flax`, `optax`) and was written for a GPU. `examples/test_policy.py` (commit `14f21e1`) runs the policy in the ordinary CPU MuJoCo env with the model converted to MJX settings; it needs `jax` and `flax` but **no GPU**. The author notes a CPU–GPU simulation gap that has not been measured. |
+| Our use | **None.** The lab PC has no NVIDIA GPU and Stage C is planned for CPU MuJoCo (Michalis, 2026-12-05). Nothing from `timm/mjx` is installed or run. |
 | Safety | `history.pkl` was read with a loader that refuses code objects (it holds only numbers). `params.pkl` was not opened: loading it needs the branch's classes, and unpickling can run code. |
 
 ## R4. Stage A cube placement: D4a re-check and coverage (2026-12-05)
