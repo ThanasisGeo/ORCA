@@ -1203,7 +1203,9 @@ mass 67 / 107 g, μ 0.73 / 0.97. Pooled over the 3 seeds (600 episodes per check
 
 - At 1M the policy grips well above the band for light or high-μ cubes (r up to 9.5); 77% of episodes have r > 3.
   At 6M the grip is in or near the band everywhere (78% in 1.3–3; 12.5% below 1.3).
-- **The 6M failures are mostly D6 rule 3** (non-precision contact ≥ 95%: 26 of 34 hold failures; rule 2: 8; none
+- **The 6M failures are mostly D6 rule 3** (correction 2026-12-06: **28** feasible episodes fail at 6M, all in the hold
+  phase; 26 of them break rule 3 and 8 break rule 2, 6 both, so "34" counted rule violations, not episodes; 27 of the 28
+  succeed at 1M; none
   dropped, none over F_max). They concentrate in **light, low-μ cubes** (17.5%), not heavy ones. *Hypothesis:* at
   r ≈ 1.5 the cube shifts in the pinch until a non-fingertip part touches it. The earlier hypothesis ("low-μ A2
   cubes slip and drop") is only half right: it is low μ, but light cubes and rule 3, not drops.
@@ -1229,6 +1231,51 @@ mass 67 / 107 g, μ 0.73 / 0.97. Pooled over the 3 seeds (600 episodes per check
 - Per seed the band term goes −51 / −55 / −63 at 1M to −8 / −4 / −9 at 6M.
 - *Hypothesis:* the reward is misaligned with D6 because of the term weights. A band penalty summed over about 250
   hold steps outweighs a one-off success bonus of 20. Input for D20/D21 and for whether the band term stays in Stage B.
+
+### R13.4 Does the cube slide or turn in the pinch before the first non-fingertip contact? (2026-12-06)
+
+**Code:** `precision/slide_check.py` → `out/slide_check.csv`. The 28 feasible selection episodes that fail at 6M
+(R13.3; 27 succeed at 1M) re-simulated with the 6M and the 1M checkpoint of the same training seed (deterministic,
+success outcomes reproduce R13.3: 28 fail at 6M, 27 succeed at 1M). Reference: step 149, the last step before the
+table lowers (pinch closed, cube on the table). Measured relative to it: cube translation and rotation (the hand is
+fixed), and the slide of the thumb and index pad points over the cube (pad position in the cube frame). "Event" =
+first non-fingertip contact (rule-3 flag, X = 20) from step 150 on; values are taken one step before it, for the 1M
+checkpoint at the same step. Small sample (28 episodes, 3 training seeds): descriptive only.
+
+**When the first non-fingertip contact happens (6M):**
+
+| When | Episodes | Part touching (6M) | Same seed at 1M |
+|---|---|---|---|
+| already before the lowering (steps 38–66, approach/closing) | 6 | thumb base, proximal, tip outside X | 3 of the 6 also touch early at 1M, then lose the contact |
+| during the lowering, 1.5–2.0 s (steps 151–202) | 7 | tip outside X, thumb base, tip dorsal | no contact |
+| in the hold window (steps 264–392) | 13 | thumb base 11, tip dorsal 2 | no contact |
+| none; fails rule 2 only (thumb + tip lost at 3.0 s) | 2 | – | – |
+
+**Movement before the event, 6M vs 1M at the same step** (median [range]):
+
+| | Events in the lowering (n = 9 with a value) | | Events in the hold (n = 15) | |
+|---|---|---|---|---|
+| | 6M | 1M | 6M | 1M |
+| cube translation, mm | 1.3 [0.0–3.1] | 1.4 [0.0–3.4] | 1.8 [0.5–9.3] | 3.4 [1.5–4.6] |
+| cube rotation, deg | 4.0 [0.0–7.1] | 2.5 [0.0–7.7] | 4.6 [1.3–15.9] | **10.8** [2.7–17.0] |
+| thumb pad slide on the cube, mm | 0.7 [0.0–2.0] | 0.4 [0.0–1.4] | 1.0 [0.5–8.5] | 1.0 [0.7–4.3] |
+| index pad slide on the cube, mm | **2.1** [0.0–3.5] (> 1M in 7/9) | 0.6 [0.0–2.7] | **1.7** [0.5–6.0] (> 1M in 11/15) | 1.0 [0.6–2.6] |
+| r | 2.2 | 3.7 | **1.2** | 4.0 |
+
+By the end of the episode (median): index pad slide 4.7 mm at 6M vs 1.6 mm at 1M; thumb 3.7 vs 1.4 mm; cube
+translation 6.4 vs 3.8 mm; rotation about the same (12 vs 13°).
+
+**Findings (for the R13.3 hypothesis "at r ≈ 1.5 the cube shifts in the pinch until a non-fingertip part touches it"):**
+- **Partly supported.** The pinch does slide more over the cube at 6M: the index pad has moved about 2× as far
+  before the contact (1.7–2.1 vs 0.6–1.0 mm) and about 3× as far by the end.
+- **But the cube itself does not move or turn more before the contact.** In the hold-window cases it has moved
+  and turned *less* than with the 1M checkpoint on the same seed (4.6° vs 10.8°), and the 1M checkpoint never
+  touches with anything but the fingertips. So "the cube rotates into the thumb base" is not what happens.
+- 6 of the 28 touch with a non-fingertip part already before the lowering; that comes from the finger posture,
+  not from slip.
+- *Hypothesis (new, not tested):* with the lighter 6M grip (r ≈ 1.2 in the hold) the fingers slide over the cube and
+  the thumb closes further, so its base reaches the cube; at 1M the higher squeeze keeps the pads in place. The
+  hold-window contacts are mostly the thumb base (11 of 13).
 
 ## R15. Speed without changing the config (2026-12-06; item 5, approved test, about 50 min; no training job running)
 

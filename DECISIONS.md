@@ -77,13 +77,18 @@ palm-down; Stage C is palm-up (R5). How the palm-up cache is built is proposed i
   d. Training-level check (R14b): same seed, 8 workers, 102,400 steps, old vs new and new twice: **bit-identical**.
 - **Worker count stays 8 with the D19 config for everything** (Michalis, 2026-12-06). Not 16 and not 16 with
   n_steps 200: shorter segments per worker change the data mix, so that is a different config.
-- **Torch threads per job: 2** (as in D19; `train_a.py --torch-threads 2`, the default). 1 or 4 threads change the
-  PPO update's float sums and the run differs from the first update on (R15d). Pinning and running next to another
-  job do not change results.
-- *Measured (R15), no decision yet:* two jobs at once 1.23–1.40× and three 1.79× the total throughput of one job,
-  but the CPU sits at its thermal limit (TCPU 100 °C, P-cores about 2.6 GHz instead of 4.5–4.8) and the thread
-  counts (20 and 30) exceed the 18 above. Parallel seeds are not the default until Michalis decides. Tests and
-  sweeps still never run alongside a training job.
+- **Torch threads per job: fixed at 2 for all runs** (DECIDED, 2026-12-06, Michalis; `train_a.py --torch-threads 2`,
+  the default). Results depend on the torch thread count (1 or 4 threads change the order of the float sums in the
+  PPO update, so the run differs from the first update on), but **not on pinning and not on other jobs running at
+  the same time** (R15d).
+- **Parallel jobs (DECIDED, 2026-12-06, Michalis; amends the 18-thread limit and the "nothing alongside a heavy job"
+  rule):** real runs may run as **three 8-worker jobs at once** (R15: 1.79× the throughput of one job; about 30
+  threads; ~10.4 GB). **Either 1 or 3 jobs, never 2** (2 jobs: only 1.23–1.40×). Conditions:
+  a. no tests or sweeps alongside (also not alongside a single job);
+  b. the 4 GB free-memory guard (D19) and the 20 GB limit per job stay;
+  c. each run logs the CPU temperature (TCPU, package) and the P-core clock every minute (`thermal.tsv` in the run
+     folder);
+  d. if a run is killed or the system becomes unstable: fall back to one job at a time and tell Michalis.
 - Evaluation uses a separate, fixed set of environments (see D9).
 
 ## D3. How the object is lifted in Stage A (DECIDED, 2026-12-05, Michalis)
@@ -745,7 +750,7 @@ D8 bar is met for the current stage).
 included; start-up about 1 min): training ≈ 46–50 min per seed; checkpoint choice (6 × 200
 episodes) and test (500) ≈ 4 min. **≈ 55 min per seed, ≈ 2.8 h for the three.**
 
-## D20. Stage A ablation: PPO from scratch, no script (PROPOSED, 2026-12-06; asked for by Michalis; runs after the three D19 seeds)
+## D20. Stage A ablation: PPO from scratch, no script (DECIDED, 2026-12-06, Michalis: approved as proposed, incl. the McNemar comparisons; runs as one of three parallel jobs, see the run plan after D22)
 
 **Question:** what does the scripted pinch buy? Same task, reward, PPO and budget as D19, with the
 script removed.
@@ -782,6 +787,49 @@ hand, with the −1 non-precision penalty, is a hard exploration problem at this
 
 **Code:** after seed 2 finishes, a `--no-script` option in `stage_a.py` / `train_a.py` / `eval_a.py`
 (default off). Nothing is edited while the D19 seeds run, because they import these files.
+
+## D21. Asymmetric force band (HYPOTHESIS; approved for one seed, 2026-12-06, Michalis)
+
+**Why:** R13.3. With the D16 band term (−0.1 per unit of r outside 1.3–3) the reward rises from 1M to 6M (+45 per
+episode, +49 of it from the band term) while D6 success falls; the 6M grips sit at r ≈ 1.5 and the extra failures
+are light, low-μ cubes (rule 3). The band term pays for gripping *lighter*, and D6 does not.
+
+**Change (reward only):** the D16 force-band term becomes asymmetric. Per step, from t ≥ 1.5 s as in D16:
+`−0.5 · min(max(0, 1.3 − r), 5) − 0.02 · min(max(0, r − 3), 5)` (D16: `−0.1 · min(max(0, 1.3 − r) + max(0, r − 3), 5)`).
+The cap of 5 units is kept from D16. All other D16 terms, D6, D8, the curriculum and PPO as D19.
+
+**Hypothesis:** D6 success stays at the 1M level (≈ 95–96% on the selection seeds) through 6M, without the drop seen in
+D19 (to ≈ 91%); the grip stays above r = 1.3 and drifts less towards it.
+
+**Run:** seed 0, 6M steps fixed, `--reward '{"band_lo": -0.5, "band_hi": -0.02}'`; step-0 check as D19 (the step-0
+policy is the script, unchanged).
+
+## D22. No force-band penalty (HYPOTHESIS; PROPOSED → approved for one seed, 2026-12-06, Michalis)
+
+**Change (reward only):** the force-band term is removed (weight 0). All other D16 terms unchanged. **D6 is
+unchanged, including rule 4 (total contact force ≤ 10 N).** Note: rule 4 then appears in training only through the
+success bonus (+20 once per episode); nothing else penalises a hard grip.
+
+**Hypothesis:** as D21, D6 success stays at the 1M level through 6M; and D22 grips harder than D21 (higher median r
+and total force).
+
+**Run:** seed 0, 6M steps fixed, `--reward '{"force_band": 0.0}'`; step-0 check as D19.
+
+## Run plan: D20, D21, D22 in parallel (DECIDED to run, 2026-12-06, Michalis; D1 numbers shown before the start)
+
+- Three jobs at once (D2 parallel-jobs rule), each: seed 0, 8 workers, torch 2 threads, light workers + .mjb,
+  forkserver, 6M steps fixed, curriculum A0 → A1 → A2 on the 100-seed A2 evaluation (≥ 80%), evaluation every 1M,
+  env seed 1000·s + i. Run folders `runs_a/D20_noscript_s0`, `runs_a/D21_band_asym_s0`, `runs_a/D22_band_none_s0`.
+- After training (each job on its own): the 1M–6M checkpoints on the 200 A2 selection seeds; the checkpoint chosen
+  as in D19 (most successes, ties → the later); that checkpoint once on the 500 A2 test seeds.
+- Guards as D19/D2: 20 GB PSS per job, 4 GB free memory. Retry rule changed by the fall-back rule: if any job is
+  killed, all three stop and the unfinished runs restart **one at a time** from scratch (identical results, R15d);
+  a run killed again is not restarted.
+- **Report** (D20 as in its section). D21 and D22: the success curve at 1M/2M/4M/6M (200 selection seeds); median r and
+  the failure table by mass × μ terciles at 1M and 6M (as R13.3); the reward-term breakdown; the median and 95th
+  percentile of the total contact force over the hold; the chosen checkpoint; the chosen checkpoint on the 500 test
+  seeds with exact McNemar against D19 seed 0 (`final_s0_test`).
+- Stage B (D18) stays PROPOSED until these results answer the band question.
 
 ## D18. Stage B: perturbations during the hold (PROPOSED, 2026-12-06; nothing run)
 
