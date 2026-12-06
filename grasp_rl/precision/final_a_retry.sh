@@ -12,7 +12,7 @@ PY=../.venv/bin/python
 LOGD=${1:-/tmp}
 SCRIPT='{"backoff": 0.15}'
 LIMIT_KB=$((20 * 1024 * 1024))          # job PSS limit (D19)
-GUARD_GB=${ORCA_GUARD_GB:-4}              # free-memory guard, GB (D19: 6 until 2026-12-06 15:10, then 4)
+GUARD_GB=${ORCA_GUARD_GB:-4}              # free-memory guard, GB (D19: 6 until 2026-12-06 15:03, then 4)
 
 run() {  # run <log> <cmd...>: prints wall, peak PSS, min MemAvailable; returns 9 if killed
   local LOG=$1; shift

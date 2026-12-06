@@ -998,40 +998,59 @@ The selection CI (77.7–88.0%) is D19's step-0 check; the test rows are the pai
 - **Seed 2, retry: killed at 14:56**, 57 s after the restart, during the workers' start-up peak (free memory
   5 GB). Kept as `runs_a/final_A_s2_killed2`. Other programs then held about 15 GB, against about 11 GB in the
   morning, so the 8-worker job (≈ 11 GB) no longer fitted above the 6 GB guard.
-- **Pipeline stopped** under the retry rule (same seed killed twice). Seed 2 has no reported result.
+- **Pipeline stopped** under the retry rule (same seed killed twice).
+- **Seed 2, third attempt** (Michalis: memory freed, guards unchanged), started 15:00:33 and **stopped by us at
+  15:02** to apply the 4 GB guard (D19), folder `final_A_s2_stopped3`.
+- **Seed 2, run with the 4 GB guard** (15:03–16:07): ran to 6M steps without incident; minimum free memory during
+  the evaluations 10 GB. It reproduced the killed run exactly (same seed: 98/97/96/96/95 at 1–5M).
 
-### R13.2 Seeds 0 and 1 (PARTIAL: 2 of the 3 D19 seeds; seed 2 stopped, R13.1)
+### R13.2 Stage A final result: three seeds (D19)
 
-**Code:** ORCA commit **`1105fac`** (trainer, pipeline), `orca_sim` `eee91be`; report
-`precision/final_a_report.py`, full text in out/`stageA_final_report.txt` (all D10 metrics). Config D19.
+**Code:** ORCA commit **`1105fac`** (trainer, pipeline; the 4 GB guard of `cee175d` changes only the watchdog),
+`orca_sim` `eee91be`; report `precision/final_a_report.py`, full text with all D10 metrics in
+out/`stageA_final_report.txt`; per-episode CSVs out/`stageA_eval_final_s<seed>_{sel_<steps>,test}.csv`. Config D19:
+D16 reward and PPO unchanged, script V2, curriculum A0 → A1 (step 0) → A2 (1M) in every seed, 8 workers, 6M steps
+fixed.
 
-**Checkpoint choice** (D6 success on the 200 A2 selection seeds; the 100-seed in-training evaluation in brackets):
+**Checkpoint choice** (D6 success on the 200 A2 selection seeds; 100-seed in-training evaluation in brackets):
 
 | Seed | 1M | 2M | 3M | 4M | 5M | 6M | Chosen |
 |---|---|---|---|---|---|---|---|
 | 0 | **95.5%** (97) | 95.0% (96) | 93.5% (95) | 93.5% (96) | 92.0% (94) | 91.5% (93) | 1M |
 | 1 | **95.5%** (97) | 91.0% (94) | 91.5% (95) | 88.0% (87) | 89.0% (90) | 90.5% (93) | 1M |
+| 2 | **96.0%** (98) | 95.0% (97) | 93.5% (96) | 92.0% (96) | 94.0% (95) | 92.0% (94) | 1M |
 
-Curriculum in both: A0 → A1 at step 0, A1 → A2 at 1M (so the chosen 1M checkpoints trained on A0/A1 only).
+**Test: 500 A2 test seeds, the chosen checkpoint, once.**
 
-**Test (500 A2 test seeds, chosen checkpoint, once):**
-
-| | D6 success, all | Over static_feasible | Strict | Failure phases | Paired vs script V2 (only script / only policy) | Exact McNemar |
+| | D6 success, all | Over static_feasible | Strict | Failure phases | Paired vs script V2: only script / only policy | Exact McNemar |
 |---|---|---|---|---|---|---|
-| Script V2 (R13.0) | 418/500 = 83.6% (80.1–86.6%) | 408/471 = 86.6% | | hold 64, approach 17, closure 1 | | |
+| Script V2 (R13.0) | 418/500 = 83.6% (80.1–86.6%) | 408/471 = 86.6% (83.3–89.4%) | | hold 64, approach 17, closure 1 | | |
 | Seed 0 | **481/500 = 96.2%** (94.1–97.6%) | 469/471 = 99.6% (98.5–99.9%) | 95.4% | approach 17, hold 2 | 0 / 63 | p = 2e-19 |
 | Seed 1 | **482/500 = 96.4%** (94.4–97.7%) | 470/471 = 99.8% (98.8–100%) | 84.2% | approach 17, hold 1 | 0 / 64 | p = 1e-19 |
-| Pooled (1,000) | **963/1000 = 96.3%** (94.9–97.3%) | 939/942 = 99.7% (99.1–99.9%) | 89.8% | approach 34, hold 3 | 0 / 127 | (pairs not independent) |
+| Seed 2 | **481/500 = 96.2%** (94.1–97.6%) | 470/471 = 99.8% (98.8–100%) | 96.2% | approach 17, hold 2 | 0 / 63 | p = 2e-19 |
+| **Pooled (1,500)** | **1444/1500 = 96.3%** (95.2–97.1%) | **1409/1413 = 99.7%** (99.3–99.9%) | 91.9% | approach 51, hold 5 | 0 / 190 | (pairs not independent) |
 
-- Spread across the two seeds: 96.2% and 96.4%.
-- **The policy never loses an episode the script wins** (0 in both seeds). 17 of the 19 failures per seed are the
-  placements with no pose (approach phase).
-- D10 at the chosen checkpoints (median over hold-window episodes, seed 0 / seed 1): r 4.3 / 4.0 (p10–p90
-  1.8–11.5 / 2.2–7.3), total force max 4.6 / 5.6 N, slip 0.9 / 0.9 mm, rotation 4.7 / 6.0°, drift 1.3 / 2.2 mm,
-  non-precision contact 0 in every category. Seed 1's strict rate (84.2%) is lower: short rule-2 gaps
-  (p90 of the longest gap 1 step).
-- **Finding: success falls with more training** (both seeds, 200-seed choice): 95.5% at 1M down to 91.5% / 90.5% at 6M,
-  while the median r of the 100-seed evaluations falls from about 4 to 1.5–1.8 and hold failures rise.
-  *Hypothesis:* the r-band penalty (D16, r > 3 penalised) keeps pushing the grip lighter, towards r ≈ 1.5, where some
-  A2 cubes (μ down to 0.5) slip. Consequence: the chosen checkpoints sit **above** D6's band (median r ≈ 4).
-- Seed 2 for comparison (killed run, not reported): 98/97/96/96/95 on the 100-seed evaluations at 1–5M.
+- **Spread across seeds:** 96.2%, 96.4%, 96.2% (mean 96.3%, SD 0.1 pp); over static_feasible 99.6–99.8%.
+- **The policy never loses an episode the script wins** (0 in every seed). 17 of the 18–19 failures per seed are
+  the **same 17 placements with no pose** (approach phase); 1–2 per seed fail in the hold.
+- The pooled CI treats the 1,500 episodes as independent; they are not (the same 500 placements per seed).
+- **D10 at the chosen checkpoints** (median [p10, p90] over hold-window episodes; per seed in the report):
+
+| Metric | Seed 0 | Seed 1 | Seed 2 | Pooled |
+|---|---|---|---|---|
+| r (mean over the hold) | 4.3 [1.8, 11.5] | 4.0 [2.2, 7.3] | 5.3 [2.8, 10.6] | 4.5 [2.2, 9.8] |
+| total force max (N) | 4.6 | 5.6 | 5.1 | 5.0 [3.2, 6.9] |
+| slip in the hold (mm) | 0.9 | 0.9 | 0.7 | 0.8 [0.5, 2.0] |
+| rotation in the hold (°) | 4.7 | 6.0 | 2.2 | 4.2 [1.4, 9.1] |
+| drift in the hold (mm) | 1.3 | 2.2 | 1.0 | 1.3 [0.6, 3.2] |
+| time to grasp (steps of 10 ms) | 78 | 52 | 63 | 62 [50, 84] |
+| non-precision contact (any category, X = 15/20/25) | 0 | 0 | 0 | 0 |
+| rule 4 (≤ 10 N) broken | 0 | 1 | 0 | 1 of 1,449 |
+
+- **Finding: success falls with more training**, in all three seeds: 95.5–96.0% on the 200 selection seeds at 1M,
+  down to 90.5–92.0% at 6M, while the median r of the 100-seed evaluations falls from about 4–5.5 to 1.5–2 and hold
+  failures rise. All three choices are the **1M checkpoint, which trained on A0/A1 only** (A2 began at 1M).
+  *Hypothesis (not tested):* D16's r-band penalty (r > 3 penalised) keeps pushing the grip lighter until some
+  low-μ A2 cubes slip. Consequence: the chosen policies grip **above D6's band** (median r 4.5; D6's band is a reward
+  term, not a success rule). Relevant for D18, which keeps this penalty.
+- Seed 1's strict rate (84.2%) is lower than the other two (95–96%): short rule-2 gaps (one step), not failures.

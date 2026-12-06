@@ -1,0 +1,34 @@
+Stage A eval 'final_s2_sel_1000000': split selection (200 seeds from 100000), stage A2, library library_stageA.json, lowering 4 cm/s, stage B preview None, script {"backoff": 0.15}, policy runs_a/final_A_s2/model_1000000.zip
+D6 headline success (X = 20): all 192/200 = 96.0% (95% CI 92.3%-98.0%); static_feasible 190/190 = 100.0% (95% CI 98.0%-100.0%)
+held at the end (not dropped, thumb + another tip in contact): all 192/200 = 96.0% (95% CI 92.3%-98.0%)
+  X = 15: all 192/200 = 96.0% (95% CI 92.3%-98.0%); static_feasible 190/190 = 100.0% (95% CI 98.0%-100.0%)
+  X = 25: all 192/200 = 96.0% (95% CI 92.3%-98.0%); static_feasible 190/190 = 100.0% (95% CI 98.0%-100.0%)
+  strict (rules 2, 3 on every step, X = 20): all 192/200 = 96.0% (95% CI 92.3%-98.0%)
+failure phase: none 192, approach 8
+D6 rules over episodes reaching the hold window (192): rule1 lifted 192, rule2 >= 95% 192, rule3 >= 95% 192, rule4 192
+D10 metrics, median [p10, p90] over episodes that reached the hold window (time in env steps):
+  r_mean                        5.329 [   2.727,   10.491]  n=192
+  r_max                         5.608 [   2.822,   11.198]  n=192
+  total_force_max               5.123 [   3.730,    6.584]  n=192
+  hold_slip_mm                  0.704 [   0.429,    1.145]  n=192
+  rot_hold_deg                  2.061 [   0.945,    4.375]  n=192
+  drift_hold_mm                 0.914 [   0.501,    1.536]  n=192
+  hold_wmax                     0.032 [   0.015,    0.064]  n=192
+  hold_ntips_mean               2.000 [   2.000,    2.000]  n=192
+  longest_rule2_viol            0.000 [   0.000,    0.000]  n=192
+  longest_rule3_viol            0.000 [   0.000,    0.000]  n=192
+  time_to_grasp                62.000 [  54.000,   71.000]  n=192
+  time_to_lift                204.000 [ 200.000,  208.000]  n=192
+  hold_fmax_thumb               2.593 [   1.901,    3.328]  n=192
+  hold_fmax_index               2.512 [   1.852,    3.268]  n=192
+  hold_fmax_middle              0.000 [   0.000,    0.000]  n=192
+  hold_fmean_thumb              2.464 [   1.768,    3.199]  n=192
+  hold_fmean_index              2.365 [   1.732,    3.124]  n=192
+  hold_nonprec_palm             0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_thumb_base       0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_proximal         0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_tip_outside_X    0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_tip_dorsal       0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_frac_X15         0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_frac_X20         0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_frac_X25         0.000 [   0.000,    0.000]  n=192
