@@ -69,11 +69,18 @@ class StageAEnv(gym.Env):
 
     def __init__(self, library: str = "library_stageA.json", split: str = "train", stage: str = "A0",
                  residual_scale: float = 0.15, script: dict | None = None, reward: dict | None = None,
-                 render_mode: str | None = None, lower_speed: float = 0.04, stageb: dict | None = None):
+                 render_mode: str | None = None, lower_speed: float = 0.04, stageb: dict | None = None,
+                 use_mjb: bool | str = False):
         from orca_sim import OrcaHandGrasp
 
-        self.inner = OrcaHandGrasp(side="left", motor_force_limit=CAP, wrist="locked", tip_collision="pad",
-                                   render_mode=render_mode, camera="side")
+        kw = dict(side="left", motor_force_limit=CAP, wrist="locked", tip_collision="pad", render_mode=render_mode,
+                  camera="side")
+        if use_mjb:   # D2 memory work: load the compiled scene variant from the .mjb cache (scene_cache.py)
+            from scene_cache import cached_model, ensure_mjb
+            with cached_model(use_mjb if isinstance(use_mjb, str) else ensure_mjb()):
+                self.inner = OrcaHandGrasp(**kw)
+        else:
+            self.inner = OrcaHandGrasp(**kw)
         e = self.inner
         self.m, self.d = e.model, e.data
         m = self.m

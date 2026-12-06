@@ -1093,3 +1093,68 @@ fixed.
   low-μ A2 cubes slip. Consequence: the chosen policies grip **above D6's band** (median r 4.5; D6's band is a reward
   term, not a success rule). Relevant for D18, which keeps this penalty.
 - Seed 1's strict rate (84.2%) is lower than the other two (95–96%): short rule-2 gaps (one step), not failures.
+
+## R14. Per-worker memory reduction (2026-12-06, D2 planned item; after the D19 runs)
+
+**Code:** ORCA commit in which this section was added (see `git log`): `precision/light_worker.py`, `light_vec.py`
+(light SubprocVecEnv), `scene_cache.py` (.mjb cache, `precision/cache/`, git-ignored), `stage_a.py` (`use_mjb`, off by
+default), `train_a.py` (`--light`, `--start-method`, `--stagger`; off by default), probes `memprobe.py`,
+`equiv_check.py`. `orca_sim` is **not** modified (`eee91be`).
+
+**Diagnosis (one process):**
+- The Stage A env module imports no torch/SB3 (56 MB after imports).
+- Building `StageAEnv` takes **1,148 MB PSS steady and 1,904 MB at peak**, while the compiled model is only 205 MB.
+  - The scene has 41 meshes, 507k vertices and 1.09M faces.
+  - `OrcaHandGrasp` compiles the scene **three times**: the base class's full scene, `build_model`'s index model,
+    and the variant.
+  - The XML compile leaves about **0.9 GB resident** that `malloc_trim` does not return.
+- Loading the same compiled variant from a **.mjb** file: **256 MB steady, 451 MB peak, 0.18 s**.
+- The env's extra `MjData` (`self.scratch`) is about 17 MB: not worth changing.
+- SB3's `SubprocVecEnv` worker imports `stable_baselines3` in the child (its worker function and pickling wrapper
+  live there), so **every worker also loaded torch**.
+
+**Per worker, 3 workers, after 4,000 env steps** (`memprobe.py`; PSS = proportional share; peak = VmHWM):
+
+| Config | PSS per worker | Peak RSS (start-up) | torch in worker | env steps/s (zero actions, 3 workers) |
+|---|---|---|---|---|
+| Before: SB3 worker, XML build, forkserver | 1,263 MB | 2,121 MB | yes | 2,848 |
+| SB3 worker, XML, fork | 1,172 | 2,041 | yes | 2,702 |
+| SB3 worker, XML, spawn | 1,298 | 2,112 | yes | 2,775 |
+| (1) light worker, forkserver | 1,121 | 1,921 | no | 2,977 |
+| (1) light worker, spawn | 1,109 | 1,929 | no | 2,754 |
+| (1) light worker, fork | 1,179 | 2,056 | yes (inherited from the parent) | 3,025 |
+| (3) .mjb, SB3 worker, forkserver | 397 | 647 | yes | 2,810 |
+| **(1)+(3) light + .mjb, forkserver** | **244** | **450** | no | 3,064 |
+| (1)+(3) light + .mjb, spawn | 246 | 452 | no | 2,737 |
+| (1)+(3) light + .mjb, fork | 303 | 582 | yes (inherited) | 3,106 |
+
+**Equivalence (every change gives identical episodes):**
+- **Model:** XML-built vs .mjb-loaded, all 515 array and option fields **identical**.
+- **Episodes:** 10 A2 selection seeds, with script V2 and with the seed-0 policy (D19 checkpoint, 1M). XML vs .mjb:
+  **identical D10 metrics and an identical per-step hash** of observations and rewards.
+- **Vec rollouts:** 3 workers × 1,200 random-action steps, seeded, with auto-resets. **Bit-identical** for SB3
+  forkserver, light forkserver/fork/spawn, and light + .mjb forkserver/fork.
+
+**PPO throughput and whole-job memory** (`train_a.py --throughput`: 96k PPO steps after a 24k warm-up; peak summed
+PSS of main + workers; workers 1 s apart):
+
+| Config | Workers | Peak job PSS | PPO steps/s |
+|---|---|---|---|
+| Before (D19 setup) | 8 | 11.5 GB | 2,193 |
+| Light + .mjb | 8 | **3.6 GB** | 2,227 |
+| Light + .mjb | 12 | 5.1 GB | 2,596 |
+| Light + .mjb | **16** | **6.6 GB** | **3,037** |
+
+- **Maximum within D2: 16 workers.** The limit is the **18 threads** (16 single-thread workers + 2 torch threads in
+  the main process), not memory: 6.6 GB of the 20 GB.
+- Throughput grows sublinearly (+38% for 2× workers). The PPO update in the main process is a fixed cost per sample.
+- **Fork hang check:**
+  - Real training run (`memtest_fork16`): light + .mjb, 16 workers, `fork`, A2, 1.8M steps, 14 min, **no hang**.
+  - Exit 0; peak job PSS 4.8 GB; min free memory 13 GB.
+  - Training 781 s for 1.8M steps including one 57 s evaluation (about 2,500 steps/s).
+  - Not a result: one 1M evaluation gave 98/100, consistent with D19.
+- *Note:* `fork` inherits the parent's torch, so its per-worker PSS is higher (303 MB vs 244). Its whole-job PSS
+  was lower in the 14-minute run (4.8 GB at 16 workers) because inherited pages are shared. Both are far inside D2.
+  `forkserver` stays the default: SB3 recommends it as thread-safe, and it measured fastest at 16 workers here.
+- **A different worker count changes PPO's rollout size** (n_steps 400 × workers). 16 workers is a config change for
+  future runs (D2), not for D19. Keeping the 3,200-sample rollout with 16 workers would need n_steps 200.

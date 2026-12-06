@@ -38,13 +38,13 @@ RUNS = Path(__file__).resolve().parents[1] / "runs_a"
 _HERE = str(Path(__file__).resolve().parent)
 
 
-def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", script=None, delay=0.0):
+def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", script=None, delay=0.0, mjb=False):
     def _f():
-        time.sleep(delay)          # stagger start-up: each worker peaks at 2.15 GB while building the model
+        time.sleep(delay)          # stagger start-up: each worker peaks at 2.15 GB while building the model (XML)
         import sys as _s
         _s.path.insert(0, str(Path(__file__).resolve().parent) if "__file__" in globals() else _HERE)
         from stage_a import StageAEnv
-        return StageAEnv(library=library, split=split, stage=stage, residual_scale=scale, script=script)
+        return StageAEnv(library=library, split=split, stage=stage, residual_scale=scale, script=script, use_mjb=mjb)
     return _f
 
 
@@ -86,6 +86,10 @@ def main():
     ap.add_argument("--curriculum", help="comma-separated stages, e.g. A0,A1,A2 (starts at the first)")
     ap.add_argument("--advance", type=float, default=0.80, help="advance the curriculum at this eval success")
     ap.add_argument("--eval-stage", help="object range of the evaluation seeds (default: --stage)")
+    ap.add_argument("--light", action="store_true",
+                    help="D2 memory work: light workers (no torch/SB3) + the .mjb scene cache; identical episodes")
+    ap.add_argument("--start-method", default="forkserver")
+    ap.add_argument("--stagger", type=float, default=6.0, help="seconds between worker starts")
     ap.add_argument("--init", help="continue from this model .zip (with its obsrms .npz next to it)")
     ap.add_argument("--throughput", action="store_true", help="only measure PPO steps/s for ~2 min")
     a = ap.parse_args()
@@ -107,7 +111,14 @@ def main():
                                  policy_kwargs=dict(net_arch=[256, 256], log_std_init=-1.0)))
     (run / "config.json").write_text(json.dumps(cfg, indent=1))
 
-    venv = SubprocVecEnv([make("train", a.stage, a.scale, script=script, delay=6.0 * i) for i in range(a.workers)])
+    if a.light:
+        from light_vec import LightSubprocVecEnv as VecCls
+        from scene_cache import ensure_mjb
+        mjb = str(ensure_mjb())
+    else:
+        VecCls, mjb = SubprocVecEnv, False
+    venv = VecCls([make("train", a.stage, a.scale, script=script, delay=a.stagger * i, mjb=mjb)
+                   for i in range(a.workers)], start_method=a.start_method)
     venv.seed(1000 * a.seed)       # worker i: 1000*seed + i, so the 3 runs never share an env RNG stream (D19)
     venv = VecMonitor(venv)
     vn = VecNormalize(venv, norm_obs=True, norm_reward=True, gamma=0.99, clip_obs=10.0)
@@ -123,7 +134,7 @@ def main():
             model.policy.action_net.weight.zero_()
             model.policy.action_net.bias.zero_()
 
-    eval_env = make("selection", eval_stage, a.scale, script=script)()
+    eval_env = make("selection", eval_stage, a.scale, script=script, mjb=mjb)()
     log = dict(evals=[], stop=None, baseline=a.baseline, baseline_ci=a.baseline_ci, eval_stage=eval_stage,
                curriculum=stages, stage_changes=[])
     cur = dict(i=0)
