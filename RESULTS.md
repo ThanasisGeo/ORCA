@@ -916,7 +916,7 @@ workers; at most 10M steps; same evaluation and stopping rules, on A1 selection 
 
 ## R12. Palm-up grasp cache, PROVISIONAL (2026-12-06, overnight step 4c; D14 PREP, does not scope D7)
 
-**Code:** ORCA commit **`COMMIT_R12`**, `precision/palmup_cache.py`; out/`palmup_cache_provisional.{csv,txt}`.
+**Code:** ORCA commit **`51fded0`**, `precision/palmup_cache.py`; out/`palmup_cache_provisional.{csv,txt}`.
 
 **Setup:**
 - The 594 valid palm-up three-finger poses (thumb + index + middle) from R5, cube side
