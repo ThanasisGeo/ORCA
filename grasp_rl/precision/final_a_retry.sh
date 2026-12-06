@@ -5,13 +5,14 @@
 # 2 min (its run folder kept as final_A_s<s>_killed<n>); a second kill of the same seed, a step-0 failure or any
 # other error stops everything.
 # Per seed: train 6M (fixed), choose the checkpoint on 200 A2 selection seeds, evaluate it once on 500 A2 test seeds.
-# Every job runs in its own session; it is killed if its summed PSS > 20 GB or MemAvailable < 6 GB.
+# Every job runs in its own session; it is killed if its summed PSS > 20 GB or MemAvailable < GUARD_GB.
 cd "$(dirname "$0")/.." || exit 1
 unset PYTHONPATH; export OMP_NUM_THREADS=1
 PY=../.venv/bin/python
 LOGD=${1:-/tmp}
 SCRIPT='{"backoff": 0.15}'
-LIMIT_KB=$((20 * 1024 * 1024))
+LIMIT_KB=$((20 * 1024 * 1024))          # job PSS limit (D19)
+GUARD_GB=${ORCA_GUARD_GB:-4}              # free-memory guard, GB (D19: 6 until 2026-12-06 15:10, then 4)
 
 run() {  # run <log> <cmd...>: prints wall, peak PSS, min MemAvailable; returns 9 if killed
   local LOG=$1; shift
@@ -24,7 +25,7 @@ run() {  # run <log> <cmd...>: prints wall, peak PSS, min MemAvailable; returns 
       P=$((P + $(awk '/^Pss:/{print $2}' /proc/$q/smaps_rollup 2>/dev/null || echo 0)))
     done
     [ $P -gt $PEAK ] && PEAK=$P; [ $A -lt $MIN ] && MIN=$A
-    if [ $P -gt $LIMIT_KB ] || [ $A -lt 6 ]; then
+    if [ $P -gt $LIMIT_KB ] || [ $A -lt $GUARD_GB ]; then
       kill -- -$PID 2>/dev/null; KILLED=1
       echo "KILLED: job PSS $((P / 1048576)) GB, MemAvailable $A GB ($LOG)"
     fi
