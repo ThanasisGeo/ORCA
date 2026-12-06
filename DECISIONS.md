@@ -179,6 +179,20 @@ MuJoCo contact data and labelled **privileged**:
    step.
 5. **Not dropped:** the episode did not end early.
 
+**Amendment to rule 3 (DECIDED, 2026-12-06, Michalis; option A):** a contact anywhere on a **fingertip segment**
+(the distal link of any finger, the thumb's included: pad beyond the X = 20 mm zone, side or back of the tip) no
+longer counts as non-precision. Rule 3 now fails only on contact ≥ 0.05 N by the **palm, the thumb base (thumb links
+below its distal segment) or a proximal/middle link of a finger**, on ≥ 5% of hold-window steps.
+- *Why:* in the viewer the script's grasps that failed only rule 3 held the cube still and looked like proper
+  fingertip grasps; most of those contacts were on the fingertip beyond the 20 mm line (R13.5). The old rule was
+  too harsh.
+- *Unchanged:* rules 1, 2, 4, 5. Rule 2 and the grip ratio r still count only pad contacts within X = 20 mm.
+- *Also reported:* the old rule 3 (`success_X20`, and X = 15 / 25) next to the new headline.
+- *Consequence for training:* the D16 success bonus (+20) follows the headline success, so it uses the new rule in
+  any run trained from now on. The D16 per-step `nonprec` penalty (−1) still uses the old X = 20 test; whether it
+  follows the amendment is open (Michalis).
+- *Code:* `stage_a.py` (`rule3="segment"`, the default; `rule3="x20"` reproduces the D19 runs exactly).
+
 **Also reported:**
 - The **strict** version, where rules 2 and 3 must hold on every hold-window step.
 - Per episode, the **longest run of consecutive steps** that break rule 2, and the same for

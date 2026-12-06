@@ -35,7 +35,7 @@ def _init(args):
                           residual_scale=args.get("scale", 0.15), script=args["script"],
                           lower_speed=args.get("lower_speed", 0.04), stageb=args.get("stageb"),
                           use_mjb=args.get("mjb") or False, no_script=args.get("no_script", False),
-                          reward=args.get("reward"))
+                          reward=args.get("reward"), rule3=args.get("rule3", "segment"))
     _G["policy"] = None
     if args.get("policy"):
         import torch
@@ -75,18 +75,25 @@ def summarize(rows, header):
         return f"{k}/{len(R)} = {k / max(len(R), 1):.1%} (95% CI {lo:.1%}-{hi:.1%})"
 
     F = [r for r in rows if r["static_feasible"]]
-    lines.append(f"D6 headline success (X = 20): all {rate(rows)}; static_feasible {rate(F)}")
+    lines.append(f"D6 headline success (rule 3: {'fingertip segment, amended 2026-12-06' if 'success_seg' in rows[0] and all(r['success'] == r['success_seg'] for r in rows) else 'pad within X = 20'}): "
+                 f"all {rate(rows)}; static_feasible {rate(F)}")
+    if "success_seg" in rows[0]:
+        lines.append(f"  rule 3 fingertip segment (amended): all {rate(rows, 'success_seg')}; static_feasible {rate(F, 'success_seg')}")
+        lines.append(f"  rule 3 pad within X = 20 (D19): all {rate(rows, 'success_X20')}; static_feasible {rate(F, 'success_X20')}")
     lines.append(f"held at the end (not dropped, thumb + another tip in contact): all {rate(rows, 'held_end')}")
     for x in (15, 25):
         lines.append(f"  X = {x}: all {rate(rows, f'success_X{x}')}; static_feasible {rate(F, f'success_X{x}')}")
     lines.append(f"  strict (rules 2, 3 on every step, X = 20): all {rate(rows, 'success_strict_X20')}")
+    if "success_strict_seg" in rows[0]:
+        lines.append(f"  strict (rules 2, 3 on every step, fingertip segment): all {rate(rows, 'success_strict_seg')}")
     ph = Counter(r["failure_phase"] for r in rows)
     lines.append("failure phase: " + ", ".join(f"{k} {v}" for k, v in ph.most_common()))
     H = [r for r in rows if "rule2_frac" in r]
     if H:
         lines.append(f"D6 rules over episodes reaching the hold window ({len(H)}): rule1 lifted {sum(r['rule1_ok'] for r in H)}, "
                      f"rule2 >= 95% {sum(r['rule2_frac'] >= 0.95 for r in H)}, rule3 >= 95% {sum(r['rule3_frac'] >= 0.95 for r in H)}, "
-                     f"rule4 {sum(r['rule4_ok'] for r in H)}")
+                     f"rule4 {sum(r['rule4_ok'] for r in H)}"
+                     + (f", rule3 segment >= 95% {sum(r['rule3seg_frac'] >= 0.95 for r in H)}" if "rule3seg_frac" in H[0] else ""))
     keys = ["r_mean", "r_max", "total_force_max", "total_force_med", "total_force_p95", "hold_slip_mm", "rot_hold_deg", "drift_hold_mm", "hold_wmax",
             "hold_ntips_mean", "longest_rule2_viol", "longest_rule3_viol", "time_to_grasp", "time_to_lift"]
     keys += [f"hold_fmax_{n}" for n in ("thumb", "index", "middle")] + [f"hold_fmean_{n}" for n in ("thumb", "index")]
@@ -116,6 +123,7 @@ def main():
     ap.add_argument("--no-mjb", action="store_true", help="build the scene from XML in every worker (D2 amendment: "
                                                           ".mjb cache is the default)")
     ap.add_argument("--no-script", action="store_true", help="D20: no script (open-pose target + s_j * a)")
+    ap.add_argument("--rule3", default="segment", choices=["segment", "x20"], help="D6 rule 3: amended (default) or D19")
     ap.add_argument("--reward", default="{}", help="reward weights over D16 (only changes the logged rterm_* sums)")
     ap.add_argument("--workers", type=int, default=int(os.environ.get("ORCA_WORKERS", 6)))
     a = ap.parse_args()
@@ -124,7 +132,7 @@ def main():
     args = dict(library=a.library, split=a.split, stage=a.stage, script=json.loads(a.script), policy=a.policy,
                 vecnorm=a.vecnorm, scale=a.scale, lower_speed=a.lower_speed,
                 stageb=json.loads(a.stageb) if a.stageb else None, no_script=a.no_script,
-                reward=json.loads(a.reward) or None)
+                reward=json.loads(a.reward) or None, rule3=a.rule3)
     if not a.no_mjb:
         from scene_cache import ensure_mjb
         args["mjb"] = str(ensure_mjb())

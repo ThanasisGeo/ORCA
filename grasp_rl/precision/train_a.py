@@ -47,7 +47,7 @@ def _cpus(spec):
 
 
 def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", script=None, delay=0.0, mjb=False,
-         pin=None, no_script=False, reward=None):
+         pin=None, no_script=False, reward=None, rule3="segment"):
     def _f():
         if pin:
             import os as _o
@@ -57,7 +57,7 @@ def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", s
         _s.path.insert(0, str(Path(__file__).resolve().parent) if "__file__" in globals() else _HERE)
         from stage_a import StageAEnv
         return StageAEnv(library=library, split=split, stage=stage, residual_scale=scale, script=script, use_mjb=mjb,
-                         no_script=no_script, reward=reward)
+                         no_script=no_script, reward=reward, rule3=rule3)
     return _f
 
 
@@ -111,6 +111,8 @@ def main():
     ap.add_argument("--trace", type=int, default=0, help="determinism trace: train this many steps, no evals, "
                                                           "write per-update losses, returns and VecNormalize stats")
     ap.add_argument("--stagger", type=float, default=6.0, help="seconds between worker starts")
+    ap.add_argument("--rule3", default="segment", choices=["segment", "x20"],
+                    help="D6 rule 3: amended fingertip-segment rule (default) or x20 (reproduces D19 exactly)")
     ap.add_argument("--no-script", action="store_true", help="D20: no script, open-pose target + s_j * a; no step-0 check")
     ap.add_argument("--reward", default="{}", help='reward weights over D16, e.g. \'{"force_band": 0.0}\' (D22) or '
                                                    '\'{"band_lo": -0.5, "band_hi": -0.02}\' (D21)')
@@ -151,7 +153,7 @@ def main():
     if a.profile:
         os.environ["ORCA_PROFILE"] = "1"           # inherited by the workers
     venv = VecCls([make("train", a.stage, a.scale, script=script, delay=a.stagger * i, mjb=mjb, pin=a.pin_workers,
-                        no_script=a.no_script, reward=reward)
+                        no_script=a.no_script, reward=reward, rule3=a.rule3)
                    for i in range(a.workers)], start_method=a.start_method)
     prof = None
     if a.profile:
@@ -193,7 +195,8 @@ def main():
             model.policy.action_net.weight.zero_()
             model.policy.action_net.bias.zero_()
 
-    eval_env = make("selection", eval_stage, a.scale, script=script, mjb=mjb, no_script=a.no_script, reward=reward)()
+    eval_env = make("selection", eval_stage, a.scale, script=script, mjb=mjb, no_script=a.no_script, reward=reward,
+                    rule3=a.rule3)()
     log = dict(evals=[], stop=None, baseline=a.baseline, baseline_ci=a.baseline_ci, eval_stage=eval_stage,
                curriculum=stages, stage_changes=[])
     cur = dict(i=0)

@@ -70,7 +70,7 @@ class StageAEnv(gym.Env):
     def __init__(self, library: str = "library_stageA.json", split: str = "train", stage: str = "A0",
                  residual_scale: float = 0.15, script: dict | None = None, reward: dict | None = None,
                  render_mode: str | None = None, lower_speed: float = 0.04, stageb: dict | None = None,
-                 use_mjb: bool | str = False, no_script: bool = False):
+                 use_mjb: bool | str = False, no_script: bool = False, rule3: str = "segment"):
         from orca_sim import OrcaHandGrasp
 
         kw = dict(side="left", motor_force_limit=CAP, wrist="locked", tip_collision="pad", render_mode=render_mode,
@@ -113,6 +113,11 @@ class StageAEnv(gym.Env):
         self.render_mode = render_mode
 
         self.tip_geom = np.array([self.F[n].tip_geom for n in FINGER_ORDER])
+        # D6 rule 3 (amended 2026-12-06, option A): "segment" = only contact by a part other than a fingertip segment
+        # (palm, thumb base, proximal/middle links) is non-precision; "x20" = the D19 rule (pad within X = 20 mm)
+        assert rule3 in ("segment", "x20"), rule3
+        self.rule3 = rule3
+        self.tip_bodies = {int(self.F[n].tip_body) for n in FINGER_ORDER}
         self.geom_finger = {int(g): i for i, g in enumerate(self.tip_geom)}
         self.pad_loc = {n: pad_local(self.F[n], 10.0) for n in FINGER_ORDER}
         self.ctrl_lo, self.ctrl_hi = m.actuator_ctrlrange[:, 0].copy(), m.actuator_ctrlrange[:, 1].copy()
@@ -311,6 +316,7 @@ class StageAEnv(gym.Env):
         nonprec = {x: False for x in XS}
         cats = set()
         total = 0.0
+        np_seg = False
         slip_v = np.zeros(5)
         slip_w = np.zeros(5)
         table = False
@@ -338,6 +344,8 @@ class StageAEnv(gym.Env):
                     for x in XS:
                         nonprec[x] = True
                     cats.add(self.body_cat.get(int(m.geom_bodyid[other]), "proximal"))
+                    if int(m.geom_bodyid[other]) not in self.tip_bodies:
+                        np_seg = True
                 continue
             f = F[FINGER_ORDER[k]]
             R = d.xmat[f.tip_body].reshape(3, 3)
@@ -360,7 +368,7 @@ class StageAEnv(gym.Env):
             vrel -= (vrel @ nf) * nf
             slip_v[k] += fn * np.linalg.norm(vrel)
             slip_w[k] += fn
-        self.c = dict(tipF=tipF, nonprec=nonprec, cats=cats, total=total,
+        self.c = dict(tipF=tipF, nonprec=nonprec, cats=cats, total=total, np_seg=np_seg,
                       slip=np.divide(slip_v, slip_w, out=np.zeros(5), where=slip_w > 0))
         return self.c
 
@@ -433,7 +441,7 @@ class StageAEnv(gym.Env):
         e, d = self.inner, self.d
         lifted = self.obj_bottom() >= self.table_top() + H_LIFT
         rec = dict(t=t, tipF=c["tipF"][20.0].copy(), tc=tc, rule2=bool(tc[0] and tc[1:].any()),
-                   np={x: c["nonprec"][x] for x in XS}, cats=set(c["cats"]), total=c["total"], lifted=lifted,
+                   np={x: c["nonprec"][x] for x in XS}, np_seg=c["np_seg"], cats=set(c["cats"]), total=c["total"], lifted=lifted,
                    slip=c["slip"].copy(), pos=d.xpos[e._obj_body].copy(),
                    quat=d.xquat[e._obj_body].copy(),
                    w=float(np.linalg.norm(d.qvel[e._obj_qvel + 3:e._obj_qvel + 6])))
@@ -463,7 +471,16 @@ class StageAEnv(gym.Env):
             r4 = all(s["total"] <= F_MAX for s in H)
             out[f"success_X{int(x)}"] = bool(complete and r1 and r2 >= 0.95 and r3 >= 0.95 and r4)
             out[f"success_strict_X{int(x)}"] = bool(complete and r1 and r2 == 1.0 and r3 == 1.0 and r4)
-        out["success"] = out["success_X20"]
+        if H:   # amended rule 3 (fingertip segment): headline unless rule3="x20"
+            r1 = all(s["lifted"] for s in H)
+            r2 = np.mean([s["rule2"] for s in H])
+            r3 = np.mean([not s["np_seg"] for s in H])
+            r4 = all(s["total"] <= F_MAX for s in H)
+            out["success_seg"] = bool(complete and r1 and r2 >= 0.95 and r3 >= 0.95 and r4)
+            out["success_strict_seg"] = bool(complete and r1 and r2 == 1.0 and r3 == 1.0 and r4)
+        else:
+            out["success_seg"] = out["success_strict_seg"] = False
+        out["success"] = out["success_seg"] if self.rule3 == "segment" else out["success_X20"]
         if quick:
             return out
         e = self.entry
@@ -517,6 +534,8 @@ class StageAEnv(gym.Env):
             out["rule1_ok"] = bool(all(s["lifted"] for s in H))
             out["rule2_frac"] = float(np.mean([s["rule2"] for s in H]))
             out["rule3_frac"] = float(np.mean([not s["np"][20.0] for s in H]))
+            out["rule3seg_frac"] = float(np.mean([not s["np_seg"] for s in H]))
+            out["longest_rule3seg_viol"] = _longest([s["np_seg"] for s in H])
             out["rule4_ok"] = bool(all(s["total"] <= F_MAX for s in H))
         return out
 
