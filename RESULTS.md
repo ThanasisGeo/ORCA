@@ -601,3 +601,154 @@ all 34 poses, D12 setting, contacts ≥ 0.05 N:
   - the pad variant uses the pad meshes.
 - `pytest`: **53 passed**, including the existing scripted-grasp tests, with the default
   scene unchanged.
+
+## R8. Index pad angle: coverage with a starting-angle limit, and pad rolling vs grip strength (2026-12-06)
+
+**Code:** ORCA commit **`COMMIT_R8`** (STEP 1 commit; see git log), `orca_sim` **`eee91be`** (local only, README).
+Scene and contact settings as R7: locked wrist, pad mesh, D12 (elliptic, condim 4,
+`impratio` 10, multi-CCD on), MuJoCo 4.0.1.
+
+**Starting index pad angle** (D13, 2026-12-06): the largest angle, over the index–cube
+contacts of the static (re-seated) pose, between the contact normal (finger → cube) and the
+pad normal. It reproduces the R7.4 bins exactly: < 40°: 13 poses, 40–50°: 14, 50–60°: 7.
+
+**Measurement resolution.** On the pad mesh, the contact normal is the normal of a mesh
+facet, so the measured angles take only a few values about 4.5° apart: 33.7, 38, 42.3,
+46.8, 51.3, 55.8, 60.5, 64.5, 69.2 and 73.8°. A pad "rolls" one facet at a time; a 60°
+limit is effectively "the 60.5° facet or beyond".
+
+### R8.1 Placement coverage with the index starting angle limited
+
+R7.1 method (`placement.py coverage`, `ORCA_INDEX_MAX_DEG`), approved D8 region, 1,000 fresh
+placements (seed 4), 4 workers, about 8 min each. The index must start at or below the limit;
+the thumb keeps D4a's 60°. The result is the same at X = 15, 20 and 25 mm.
+
+| Index starting-angle limit | Covered | Wilson 95% CI |
+|---|---|---|
+| none (60°, R7.1) | 981/1000 = 98.1% | 97.1–98.8% |
+| **45°** | **506/1000 = 50.6%** | 47.5–53.7% |
+| **40°** | **304/1000 = 30.4%** | 27.6–33.3% |
+
+- Both are below the 90% bar, so **FALLBACK 1A** applies (overnight plan): look for a
+  shifted region (R8.3).
+- Check outcomes over all attempts at 40°: hand touches the table 4,076; no thumb/index face
+  contact 2,705; index starting angle above the limit 1,079; cube touches another link 889.
+  Most low-angle index poses put another link on the table or the cube.
+- The 45° result could not be computed from the 40° run: the run stores only covered or not
+  per placement, and the search stops at the first valid pose. A sweep mode now records the
+  strictest covered limit per placement (40, 45, 50 or 60°).
+
+### R8.2 Pad rolling vs grip strength
+
+**Setup** (`precision/simval.py grip`, out/`grip_sweep_r8.{csv,txt}`):
+- 10 of the 34 R2 poses, sorted by starting angle and evenly spaced: poses 1, 2, 6, 9, 11,
+  12, 14, 18, 19 and 32. Starting angles 29–60°: four below 40°, four at 43°, one at 52°,
+  one at 60°.
+- R7.4 hold protocol: squeeze, D3 lowering 4 cm, 1 s hold. The 0.5 s torque phase also ran;
+  it is not used here.
+- **Closing offset**: joint target past contact along Jᵀn (inf-norm), 0.025, 0.05, 0.075,
+  0.10 and 0.15 rad. 0.15 is the R7.4 value; with kp 2 it saturates the 0.3 N·m cap on the
+  most loaded joint.
+- Loads 50 g μ 1.0 and 150 g μ 0.5. 100 sims, 14 s, one process.
+- Index angle "at end" = mean over the last 0.1 s of the hold; "max" over the hold.
+  Force = thumb + index normal force (D6 rule 4 limits the total to F_max = 10 N).
+
+| Offset (rad) | Held, 50 g μ 1.0 | Held, 150 g μ 0.5 | r, median, 50 g / 150 g | Index angle at end, median rise over start, 50 g / 150 g | Runs with any index-dorsal step (of 10), 50 g / 150 g | Max tip force > 10 N (of 10), 50 g / 150 g |
+|---|---|---|---|---|---|---|
+| 0.025 | 10/10 | **1/10** | 5.1 / 0.0 | +4° / +4° | 1 / 1 | 0 / 0 |
+| 0.05 | 10/10 | 8/10 | 8.5 / 1.3 | +8° / +13° | 1 / 4 | 0 / 0 |
+| 0.075 | 10/10 | 10/10 | 12.1 / 1.9 | +9° / +11° | 1 / 1 | 0 / 0 |
+| 0.10 | 10/10 | 10/10 | 15.7 / 2.6 | +9° / +12° | 2 / 2 | 1 / 1 |
+| **0.15 (R7.4)** | 10/10 | 10/10 | 20.7 / 3.4 | **+16° / +17°** | **6 / 6** | **8 / 8** |
+
+Wilson 95% CIs: 10/10 is 72–100%; 8/10 is 49–94%; 1/10 is 2–40%.
+
+**By starting angle** (both loads, held runs; maximum index angle over the hold):
+
+| Starting angle | Poses | 0.05 | 0.075 | 0.10 | 0.15 |
+|---|---|---|---|---|---|
+| < 40° (29–39°) | 4 | max 51°, 0 dorsal | 47°, 0 | 51°, 0 | 55°, 0 |
+| 40–50° (all 43°) | 4 | 61°, 1 of 6 held runs | 56°, 0 | 57°, 0 | **61°, 8 of 8** |
+| 50–60° (52°, 60°) | 2 | 65°, 3 of 4 | 69°, 2 of 4 | 69°, 4 of 4 | 74°, 4 of 4 |
+
+**Findings:**
+- **Grip force is set by the offset, almost independent of the load:** total tip normal
+  force ≈ 1.4 N + 61 N/rad × offset (pooled fit over held runs, residual SD 1.1 N).
+- **Rolling grows with grip force.** From 0.10 to 0.15 rad the rise roughly doubles
+  (+9–12° to +16–17°). Below 0.10 it is +4–13°, larger with the heavier cube.
+- **The R7.4 offset (0.15) is too strong.** The total tip force exceeds D6's F_max = 10 N in
+  8/10 runs at both loads (median of the maximum 10.2–10.3 N), and 6/10 runs roll past 60°.
+  At 0.10, only pose 1 (starting at 60°) goes over 10 N. This also contradicts R2's static
+  estimate that a two-finger pinch cannot exceed about 8.4 N (D6 note); that estimate was a
+  hypothesis.
+- **The lightest working offset for 150 g μ 0.5 is 0.075** (10/10). At 0.05 two poses drop
+  (8/10); at 0.025 nine drop. For 50 g μ 1.0 every offset holds, and even 0.025 gives r = 5,
+  above D6's band of 1.3–3. The script alone cannot reach that band for light cubes: 0.025
+  already gives about 2.5 N, which is r ≈ 5 at 50 g μ 1.0 and r ≈ 15 at 20 g μ 1.2.
+- **Starting below 40° never went dorsal** at any offset (max 55° at 0.15, 51° at ≤ 0.10).
+  **Starting at 43°** stays within 60° up to 0.10 (max 57°, one facet below the limit) but
+  goes past at 0.15. **Starting above 50°** goes dorsal at every offset.
+- *Limits of this sample:* 10 poses; the 40–45° range is four poses on the same facet
+  (43°). Only one closing direction (Jᵀn) was tested.
+
+### R8.4 Hold test on all 34 poses at the 0.075 rad closing offset (amendment 7)
+
+R7.4 protocol (locked wrist, pad mesh, D12, D3 lowering 4 cm, re-seated poses), squeeze
+**0.075 rad** instead of 0.15 (`ORCA_SQUEEZE=0.075`, out/`simval_hold_r8_off075.*`).
+Multi-CCD on. 34 poses per load.
+
+- **Held: 34/34 at 50 g μ 1.0 and 34/34 at 150 g μ 0.5** (Wilson 95% CI 90–100% each).
+  Median r 11.9 and 1.9; spin under the 2 mN·m torque, median 1.3° and 0.5°.
+
+**Index-dorsal fraction of hold steps, by starting angle** (mean over poses):
+
+| Starting index angle | Poses | 0.075 rad, 50 g / 150 g | 0.15 rad (R7.4), 50 g / 150 g |
+|---|---|---|---|
+| ≤ 38.7° | 13 | **0.000 / 0.000** | 0.000 / 0.000 |
+| 42.6–43.2° (the 42.x° facet) | 14 | **0.000 / 0.000** (0 of 14 poses with any dorsal step) | 0.531 / 0.729 (11 of 14) |
+| 52.0–60.0° | 7 | 0.429 / 0.429 (3 of 7) | 1.000 / 1.000 (7 of 7) |
+
+- The amendment's bar was > 5% for the poses at or below the 42.x° facet. They show 0%, so
+  **the 45° limit stands** (D17).
+
+### R8.3 Region search (FALLBACK 1A, revised by amendment 8)
+
+`placement.py sweep`: for each placement, the strictest index starting-angle limit at which
+it is covered (40, 45, 50 or 60°; X = 20). Locked wrist, pad mesh. Placements are drawn from
+a wide area: centre (0.19, −0.04) ± 20 mm, yaw 45° ± 25°, sides 34–40 mm (seed 5).
+
+| Hand raise | Placements | Covered at 40° / 45° / 50° / 60° | Run |
+|---|---|---|---|
+| +0 mm | 1,500 | 162 / 246 / 349 / 571 | 7 workers, 13 min |
+| +5 mm | — | — | **killed by the memory watchdog** (5 GB free) after 5.6 min |
+| +10 mm | — | — | **killed by the memory watchdog** after 3 min |
+
+- A first +0 mm sweep (2,500 placements, ±15 mm) was also killed by the watchdog. I had run
+  small tests alongside it; that should not have happened.
+- The +5 and +10 mm sweeps were not repeated: the 60-minute budget for the search was nearly
+  used up, and the +0 mm candidate already looked above the 80% target. **The effect of hand
+  height is therefore not measured.**
+- Coverage at 45° over the +0 mm sweep: by yaw, 25–29% for 30–55° and 0% above 60°; by
+  centre shift, best at +0 to +10 mm in x and +5 to +10 mm in y.
+
+**Candidate windows** (`region_pick.py`; box half-width 5 mm as in D8; ranked by the Wilson
+lower bound, n ≥ 30 sweep placements per window):
+
+| Centre shift (x, y) | Yaw | Sweep estimate at 45° |
+|---|---|---|
+| **(+7.5, +7.5) mm** | **45° ± 10°** | **36/36 (lower bound 90.4%)** |
+| (+5.0, +12.5) mm | 45° ± 10° | 33/34 |
+| (+2.5, +7.5) mm | 42.5° ± 10° | 29/30 |
+
+Picked: centre **(0.1975, −0.0325) m** ± 5 mm, yaw 45° ± 10°, sides 34–40 mm, hand raise
++0 mm. Validation on **1,000 fresh placements** (seed 6), index limit 45°, 5 workers, 7.3 min,
+at least 10 GB free throughout:
+
+| X | Covered | Wilson 95% CI |
+|---|---|---|
+| 15 mm | 928/1000 = 92.8% | 91.0–94.2% |
+| **20 mm** | **935/1000 = 93.5%** | **91.8–94.9%** |
+| 25 mm | 937/1000 = 93.7% | 92.0–95.0% |
+
+**≥ 80%, so this region is used** (D17, D8). For comparison, the approved D8 region covers
+50.6% at 45° (R8.1).

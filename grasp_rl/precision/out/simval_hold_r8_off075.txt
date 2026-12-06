@@ -1,0 +1,25 @@
+
+load nominal: 50 g, mu 1.0; torque 2 mN*m about the pinch axis
+geometry setting   mccd  held      95% CI  lift wrist  drift   rot  slipH spin|med spin|p90  slipT pairs T/I max nonprec     r   ms/s
+pad      E4-10     0    34/34   90-100%   2.5  0.00   0.64   4.0   2.17      2.6      2.8   1.19  1.0/1.0    1   0.096 10.45   32.1
+pad      E4-10     1    34/34   90-100%   2.4  0.00   0.33   2.0   1.16      1.3      1.4   0.67  3.5/3.0    4   0.088 11.86   40.7
+
+load hard: 150 g, mu 0.5; torque 2 mN*m about the pinch axis
+geometry setting   mccd  held      95% CI  lift wrist  drift   rot  slipH spin|med spin|p90  slipT pairs T/I max nonprec     r   ms/s
+pad      E4-10     0    34/34   90-100%   3.7  0.00   0.58   1.9   1.08      0.9      1.0   0.54  1.0/1.0    1   0.088  1.80   30.1
+pad      E4-10     1    34/34   90-100%   3.1  0.00   0.26   0.9   0.55      0.5      0.6   0.29  3.5/3.0    4   0.088  1.93   44.3
+
+Non-precision breakdown (mean fraction of hold steps, over all poses; categories >= 0.01; beyond_45 = D4a sensitivity at 45 deg, not counted as a violation):
+  nominal pad     E4-10    mccd0: poses with any 34/34; index:beyond_45 0.84, index:dorsal_60 0.10, thumb:beyond_45 0.06
+  nominal pad     E4-10    mccd1: poses with any 26/34; index:beyond_45 0.69, index:dorsal_60 0.09, thumb:beyond_45 0.08
+  hard    pad     E4-10    mccd0: poses with any 33/34; index:beyond_45 0.88, index:dorsal_60 0.09, thumb:beyond_45 0.04
+  hard    pad     E4-10    mccd1: poses with any 27/34; index:beyond_45 0.77, index:dorsal_60 0.09, thumb:beyond_45 0.03
+
+held: both tips touch at the end of the hold, the cube moved < 10 mm in the PALM frame from the start of
+lowering to the end of the hold, and no cube-table contact >= 0.05 N during the hold. lift: that palm-frame
+displacement (mm, median over all poses). wrist: wrist angle at the end (rad, median; target 0).
+drift/rot/slipH: over the 1 s hold, medians over held poses (mm, deg, mm). spin: |rotation about the pinch
+axis| over the 0.5 s torque phase (deg). slipT: tip-cube relative displacement over the torque phase (mm).
+pairs: mean contact points per tip-cube pair over the hold, all poses; max over steps. nonprec: mean fraction
+of hold steps with a non-precision object contact >= 0.05 N (D4/D4a at X = 20 from the default hull).
+r: grip ratio (D6), median over held poses. ms/s: wall ms per simulated second (1 core).

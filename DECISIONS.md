@@ -35,6 +35,11 @@ palm-down; Stage C is palm-up (R5). How the palm-up cache is built is proposed i
   approval first.
 - Nothing is committed until Michalis says so. *The approved Phase 1 state was committed on
   2026-12-05 at his instruction.*
+- *Approvals for the night of 2026-12-06 (Michalis, overnight plan and its additions):* the
+  D1 approval for the **Phase 3 pilot** (≤ 20M steps, D16), **FALLBACK 3B** (one variant),
+  and the **A1 continuation** (step 4b, ≤ 10M steps), within the stated limits. Also the
+  instruction to **commit after each step**. Decisions needed overnight follow the rules
+  Michalis gave and are marked **PROVISIONAL (rule-based, Michalis to confirm)**.
 
 ## D2. Compute budget (DECIDED, 2026-12-05, Michalis)
 
@@ -136,10 +141,11 @@ MuJoCo contact data and labelled **privileged**:
 - Per episode, the **longest run of consecutive steps** that break rule 2, and the same for
   rule 3.
 
-**Note on F_max.** In a two-finger pinch, F_max cannot be the binding limit. The thumb can
-push at most about 4.2 N (static estimate, R2, a hypothesis until Phase 2), so the total is
-at most about 8.4 N. F_max stays as a safety bound for three-finger grasps and for
-non-precision squeezes.
+**Note on F_max (corrected 2026-12-06, Michalis).** F_max **can** be the binding limit in a
+two-finger pinch. R2's static estimate (thumb at most about 4.2 N, so a total of at most
+about 8.4 N) was a hypothesis and turned out wrong: in simulation the thumb + index total
+reaches 10–13 N at the 0.15 rad closing offset and exceeded 10 N in 8 of 10 runs (R8.2). At
+the 0.075 rad offset (D17) the largest total measured was 9.6 N.
 
 **Grip-force ratio** (logged; D10):
 
@@ -193,6 +199,10 @@ region stays as approved. `static_feasible` comes from the R7.1 check.
   episodes**.
 - If the simulator settings chosen after Phase 2.1 change the collision geometry, the R4
   search is run again and the region is updated before the scripted baseline (Phase 2.2).
+- *PROVISIONAL (rule-based, 2026-12-06; Michalis to confirm), D17:* for Stage A the region is
+  **shifted to centre (0.1975, −0.0325) ± 5 mm, yaw 45° ± 10°**, and `static_feasible` uses
+  the **45° index starting-angle limit**: 93.5% coverage (R8.3). Hand-height variants
+  (+5/+10 mm, table and cube lowered together) were allowed by amendment 8 but not used.
 
 ## D9. Evaluation protocol (DECIDED, 2026-12-05, Michalis)
 
@@ -219,7 +229,14 @@ All metrics are computed over the hold window and over the whole episode, at X =
 - **longest consecutive violation** of D6 rule 2 and of D6 rule 3 (steps);
 - number of fingertip contacts (mean, minimum);
 - **slip:** the tangential relative velocity at each fingertip contact, integrated into a
-  slip distance per contact (mm). The episode value is the maximum over contacts;
+  slip distance per contact (mm). The episode value is the maximum over contacts.
+  *Confirmed unchanged 2026-12-06 (Michalis).* The "slip" columns of the Phase 2 hold test
+  (tip-body displacement in the cube frame) are a simpler test-only measure, not this metric;
+- **slip onset (analysis threshold, recorded 2026-12-06, Michalis):** gross slip starts at
+  the first step where the object's speed **in the palm frame**, averaged over **20 ms**
+  (10 steps), exceeds **20 mm/s**. Used in the Coulomb check (R7.2). It replaced a
+  displacement threshold (0.5–2 mm total movement), which fired on creep (0.2–1.5 mm/s).
+  This threshold separates sliding from creep; it does not change the slip distance above;
 - object rotation since the start of the hold window (deg), and object angular speed
   (max, rad/s);
 - object drift relative to the palm (mm);
@@ -260,7 +277,14 @@ no wrist angle or velocity to observe, so the observation is back to **111-d**. 
 | time fraction | 1 |
 | **Total** | **111** |
 
-## D12. Simulator settings for Stages A and B (DECIDED provisionally, 2026-12-05, Michalis)
+## D12. Simulator settings for Stages A and B (DECIDED, final 2026-12-06, Michalis)
+
+**Final (2026-12-06, Michalis):** elliptic cone, condim 4, `impratio` 10, multi-CCD on, pad
+mesh, MuJoCo 4.0.1. It was provisional pending the Coulomb sanity check. **Reason: R7.2.**
+With `impratio` 10 the cube starts to slide at a median of 1.10× the Coulomb threshold
+(lowest 0.94×, 10 poses), so the setting does not hold more than Coulomb friction allows.
+`impratio` 1 lets go early, at up to **2×** the threshold (median 1.29×), and creeps 8×
+faster.
 
 **MuJoCo 4.0.1.** The scene is a variant built in memory from the unchanged
 `scene_left_grasp.xml` (`orca_sim/scene_variants.py`; env options
@@ -361,6 +385,28 @@ placement search is run again and the D8 region is updated before 2.2. *Done 202
 
 Then stop for review before 2.2.
 
+**Added 2026-12-06 (Michalis): index pad-angle checks, before 2.2.** R7.4 found that the
+index pad rolls a further 10–20° under squeeze, so poses that start above ~40° end past the
+60° D4a limit. D4, D4a and D6 are **not** changed: a starting-angle limit would only choose
+which poses the script aims for.
+
+*Starting index pad angle* = the largest angle, over the index–cube contacts of the static
+(re-seated) pose, between the contact normal (finger → cube) and the pad normal (D4a).
+
+1. **Coverage with a starting-angle limit.** The R7.1 run (approved D8 region, 1,000 fresh
+   placements, seed 4, pad mesh, locked wrist), with the extra condition that the index
+   starting angle is ≤ **40°**, and separately ≤ **45°**. The thumb keeps the 60° limit.
+   Wilson 95% CIs. Estimated 2 × 7 min, 6 workers.
+2. **Pad rolling vs grip strength.** 10 of the 34 R2 poses, spread over the index starting
+   angle (sorted, evenly spaced). R7.4 hold protocol (D12, D3 lowering) at the 50 g μ 1.0
+   and 150 g μ 0.5 loads, with the closing offset (joint target past contact, along Jᵀn,
+   inf-norm) at **0.025, 0.05, 0.075, 0.10 and 0.15 rad** (0.15 = R7.4). Per run: held,
+   index angle at the end of the hold and its maximum over the hold, index-dorsal fraction,
+   r (mean over the hold). Estimated 100 sims, under 5 min with 6 workers.
+
+Then I propose (a) the starting-angle limit for the scripted grasp and for D8's
+`static_feasible`, and (b) how the script sets its closing offset. Then 2.2.
+
 **2.2 Scripted precision grasp.**
 - Per placement: preshape → approach → close past contact, with enough position error to
   produce the grip force that R2 assumed.
@@ -370,6 +416,89 @@ Then stop for review before 2.2.
   a Wilson CI and all D10 metrics.
 
 Anything expected to run longer than 30 min is sent for approval first (D1).
+
+## D17. Stage A scripted pinch: pose selection, closing offset, region (PROVISIONAL, rule-based, 2026-12-06; Michalis to confirm)
+
+Decided overnight by the rules Michalis set (2026-12-06), not by judgement. Evidence: R8.
+
+**Index starting-angle limit: 45°** (amendment 7, Michalis, 2026-12-06; replaces the first
+overnight rule, under which 40° (30.4%) and 45° (50.6%) both missed 90% coverage, R8.1).
+- R8.2 showed the 40° problem came from the 0.15 rad offset. In practice 45° admits poses up
+  to the 42.x° facet (measured 42.6–43.2°).
+- Check before STEP 2 (R8.4): the R7.4 hold test on all 34 poses at 0.075 rad. The 27 poses
+  starting at or below the 42.x° facet have an index-dorsal fraction of **0.000** at both
+  loads (bar: > 5% would mean 40°). **So 45° stands.**
+
+**Region (FALLBACK 1A revised, amendment 8).** Search over centre shifts, yaw windows and
+hand height (R8.3), then validation on fresh placements:
+- **Stage A placement region: centre (0.1975, −0.0325) m ± 5 mm** (the approved centre
+  shifted by +7.5 mm in x and y), **yaw 45° ± 10°**, sides 34–40 mm, **hand raise +0 mm**.
+- Coverage at the 45° index limit: **93.5%** (95% CI 91.8–94.9%; 1,000 fresh placements),
+  above the 80% target. The approved region covers 50.6% at 45°.
+- Hand heights +5 and +10 mm were not measured: both sweeps were killed by the memory
+  watchdog and not repeated within the 60-minute budget. The height option exists in code
+  (`ORCA_HAND_RAISE_MM`, library `hand_raise_mm`) but is **not used** (+0 mm).
+- **static_feasible** = a thumb–index pose exists at the 45° limit (D8).
+
+**Closing offset (rule: the smallest offset that holds all tested poses at 150 g, μ 0.5 with
+r ≥ 1.3; object-scaled only if it lowers the median final pad angle by ≥ 5°).**
+- 0.025 held 1/10, 0.05 held 8/10, **0.075 held 10/10 with r ≥ 1.71**. So **fixed 0.075 rad**.
+- The scaled alternative (the smallest offset that holds each load: 0.025 at 50 g, 0.075 at
+  150 g) lowers the median final index angle from 51.6° to 47.2°, **4.4°**, under the 5° bar.
+  So the offset is **fixed**.
+- 0.075 is half of the R7.4 squeeze (0.15), which broke F_max = 10 N in 8/10 runs (R8.2).
+
+**Scripted pinch (2.2).** Per episode:
+- Pose: from a **pose library** (`placement.py library`): for each placement, the first
+  thumb–index pose the R4 search finds at the chosen index limit (static_feasible = 1),
+  else at D4a's 60° (static_feasible = 0), else none (the hand stays open).
+- Joint-target waypoints (thumb and index; other fingers straight, thumb as in the open pose):
+  open → **pre-pose** (contact pose backed off 0.30 rad along −Jᵀn, inf-norm) by 0.4 s →
+  contact pose by 0.9 s → contact + **offset** along Jᵀn by 1.2 s, then held. n is the
+  horizontal direction from the pad point to the cube centre.
+- Evaluation placements are fixed per D9 seed (one draw of the region per seed). Training
+  draws from a separate library of training placements (seed 7).
+- **static_feasible (D8)** now means: a pose exists at the chosen index limit.
+
+**Pilot compute.** One Stage A worker measured 2.15 GB at start-up and 1.4 GB after. 12
+workers plus the main process exceed 20 GB, so the pilot uses **10 workers** (D2 memory limit
+over D2's 12-worker standard), started 6 s apart.
+
+## D16. Phase 3 pilot: residual PPO on Stage A (PROPOSED-PILOT, 2026-12-06; exploratory, not a reported result)
+
+Written before the run, per the overnight plan (Michalis, 2026-12-06). Code:
+`precision/stage_a.py` (env, reward, D6/D10 metrics), `precision/train_a.py` (training and
+stopping rules).
+
+**Reward per step** (weights; terms computed every step):
+
+| Term | Weight | Reason |
+|---|---|---|
+| hold: thumb + another tip in contact (D6 rule 2) **and** lifted ≥ 2 cm (rule 1) | +1.0 | the task itself, every step |
+| tip_contact: thumb + another tip in contact | +0.2 | keeps the pinch formed before and during the lift |
+| non-precision contact ≥ 0.05 N (D6 rule 3, X = 20) | **−1.0** | strong: cancels the hold reward for that step |
+| force band: amount r is outside [1.3, 3], capped at 5, from 1.5 s on | −0.1 | mild: the script alone gives r ≈ 5–15 on light cubes (R8.2), so a strong term would be a constant the policy cannot remove |
+| slip: max over tips of the tangential contact speed × dt (mm per step), from 1.5 s, capped at 5 | −0.5 | D10 slip; discourages sliding |
+| spin: object angular speed (rad/s), from 1.5 s, capped at 5 | −0.2 | discourages rotation in the pinch |
+| action rate: ‖aₜ − aₜ₋₁‖² (residual units) | −0.05 | smooth residuals |
+| drop (episode ends: cube on the lowered table or fallen) | −20 | |
+| success at the end (D6 headline, X = 20) | +20 | |
+
+**Setup:** 16-d residual, ±0.15 rad (D11a); mean output layer initialised to zero; 111-d
+observation (D11), normalised (VecNormalize, clip 10; rewards normalised too); object range
+**A0**; training seed 0. PPO: MLP 256-256, log-std init −1, n_steps 400 per worker, batch
+2,400, 5 epochs, lr 3e-4, γ 0.99, GAE λ 0.95, clip 0.2. **10 workers** (D17: memory).
+At most **20M steps**.
+
+**Evaluation:** every 1M steps, deterministic, **100 selection seeds** (100000–100099), in
+the main process; at the end the best checkpoint on all **200 selection seeds**. Test seeds
+are never used.
+
+**Stopping rules:** step-0 success outside the scripted baseline's CI → FALLBACK 3A (debug,
+one retry); at 5M, > 10 pp below the scripted baseline → FALLBACK 3B (±0.075 rad, lr 1e-4);
+after 8M, no improvement over 3 evaluations → stop; 3 evaluations in a row ≥ 90% → stop.
+
+**Throughput and expected runtime:** THROUGHPUT_PLACEHOLDER
 
 ## D14. Stage C palm-up grasp cache (PROPOSED, 2026-12-05, Michalis)
 
@@ -381,3 +510,6 @@ The Stage C cache is built palm-up, not from Stage A:
    cube **drifts < 5 mm**.
 
 Nothing is built before Phase 2.1 is done and D7 is scoped.
+
+*Exception approved 2026-12-06 (Michalis):* the cache may be built tonight as **PREP**
+(overnight step 4c). Its output is labelled **PROVISIONAL** and does not scope D7.

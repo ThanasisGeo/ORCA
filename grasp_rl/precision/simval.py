@@ -51,7 +51,7 @@ _names = os.environ.get("ORCA_SETTINGS", "all")
 if _names != "all":
     SETTINGS = [x for x in SETTINGS if x["name"] in _names.split(",")]
 LOADS = [dict(name="nominal", mass=0.050, mu=1.0), dict(name="hard", mass=0.150, mu=0.5)]
-SQUEEZE = 0.15          # rad, along J^T n
+SQUEEZE = float(os.environ.get("ORCA_SQUEEZE", 0.15))   # rad, along J^T n (R7.4: 0.15; D17: 0.075)
 TORQUE = 0.002          # N*m about the pinch axis
 # Run configuration (environment variables, so each RESULTS entry can state it):
 #   ORCA_WRIST=actuated|locked  (R6 ran with "actuated"; from R7 on "locked", D15)
@@ -212,7 +212,7 @@ def _angle(R1, R0, axis=None):
     return np.degrees(np.linalg.norm(v) if axis is None else v @ axis)
 
 
-def hold_test(e, F, Fdef, q, dirs, p, load):
+def hold_test(e, F, Fdef, q, dirs, p, load, squeeze=SQUEEZE):
     m, d = e.model, e.data
     e._palm_body = [b for b in range(m.nbody) if "L-Carpals" in m.body(b).name][0]
     jn = [m.joint(i).name for i in range(m.njnt)]
@@ -224,14 +224,14 @@ def hold_test(e, F, Fdef, q, dirs, p, load):
     d.ctrl[:] = d.qpos[e._act_qpos]
     for name in q:
         f = F[name]
-        tgt = q[name] + SQUEEZE * dirs[name]
+        tgt = q[name] + squeeze * dirs[name]
         lo, hi = m.actuator_ctrlrange[f.actuators, 0], m.actuator_ctrlrange[f.actuators, 1]
         d.ctrl[f.actuators] = np.clip(tgt, lo, hi)
     home = e._table_home.copy()
     d.mocap_pos[e._table_mocap] = home
     oq = e._obj_qpos
     force = np.zeros(6)
-    rec = dict(npair={n: [] for n in q}, fN={n: [] for n in q}, nonprec=0, nonprec_any=0)
+    rec = dict(npair={n: [] for n in q}, fN={n: [] for n in q}, nonprec=0, nonprec_any=0, idx_ang=[])
     total = sum(STEPS.values())
     t0 = time.perf_counter()
     s_hold0 = STEPS["squeeze"] + STEPS["lower"]
@@ -260,6 +260,7 @@ def hold_test(e, F, Fdef, q, dirs, p, load):
             fn = {n: 0.0 for n in q}
             bad = False
             cats = set()
+            idx_cos = 1.0 + 1e-9      # worst (smallest) cos over index contacts >= F_MIN this step
             for i in range(d.ncon):
                 con = d.contact[i]
                 if e._obj_geom not in (con.geom1, con.geom2):
@@ -278,6 +279,8 @@ def hold_test(e, F, Fdef, q, dirs, p, load):
                     zl = (R.T @ (con.pos - d.xpos[f.tip_body]))[2]
                     nf = con.frame[:3] if con.geom1 == other else -con.frame[:3]
                     cosang = (R @ PALMAR_LOCAL) @ nf
+                    if force[0] >= F_MIN and n == "index":
+                        idx_cos = min(idx_cos, cosang)
                     if force[0] >= F_MIN:
                         if zl < f.z_tip - X_MM / 1000:
                             cats.add(f"{n}:outside_X")
@@ -294,6 +297,7 @@ def hold_test(e, F, Fdef, q, dirs, p, load):
                 rec["npair"][n].append(cnt[n])
                 rec["fN"][n].append(fn[n])
             rec["nonprec"] += bad
+            rec["idx_ang"].append(np.degrees(np.arccos(np.clip(idx_cos, -1, 1))) if idx_cos <= 1.0 else np.nan)
             for c in cats:
                 rec.setdefault("cats", {})[c] = rec.setdefault("cats", {}).get(c, 0) + 1
     wall = time.perf_counter() - t0
@@ -322,6 +326,11 @@ def hold_test(e, F, Fdef, q, dirs, p, load):
         nonprec_frac=rec["nonprec"] / STEPS["hold"],
         viol=json.dumps({k: round(v / STEPS["hold"], 4) for k, v in sorted(rec.get("cats", {}).items())}),
         r_mean=float(fsum.mean() / (load["mass"] * 9.81 / load["mu"])),
+        ftip_max=float(fsum.max()),     # thumb + index normal force, max over the hold (N); D6 rule 4 F_max = 10 N
+        r_end=float(fsum[-50:].mean() / (load["mass"] * 9.81 / load["mu"])),
+        idx_ang_end=float(np.nanmean(rec["idx_ang"][-50:])) if np.isfinite(rec["idx_ang"][-50:]).any() else np.nan,
+        idx_ang_max=float(np.nanmax(rec["idx_ang"])) if np.isfinite(rec["idx_ang"]).any() else np.nan,
+        idx_dorsal_frac=rec.get("cats", {}).get("index:dorsal_60", 0) / STEPS["hold"],
         f_thumb=float(np.mean(rec["fN"]["thumb"])), f_index=float(np.mean(rec["fN"]["index"])),
         ms_per_sim_s=1000 * wall / (total * m.opt.timestep),
     )
@@ -460,6 +469,90 @@ def coulomb():
     txt = "\n".join(lines)
     print(txt)
     (OUT / f"simval_coulomb{OUT_TAG}.txt").write_text(txt + "\n")
+
+
+# ---------------------------------------------------------------- grip strength vs pad rolling (D13, 2026-12-06)
+GRIP_OFFSETS = (0.025, 0.05, 0.075, 0.10, 0.15)     # rad past contact along J^T n (inf-norm); 0.15 = R7.4
+GRIP_N = 10
+
+
+def start_angles(prep, e1, F1):
+    """Index starting pad angle (deg) of each re-seated pose: largest over the index-cube contacts (D13)."""
+    out = []
+    for pr in prep:
+        p = pr["pose"]
+        place(e1, F1, pr["q_pad"], p["c"], p["yaw"], p["side"])
+        worst = None
+        for i in range(e1.data.ncon):
+            con = e1.data.contact[i]
+            if {con.geom1, con.geom2} == {F1["index"].tip_geom, e1._obj_geom}:
+                R = e1.data.xmat[F1["index"].tip_body].reshape(3, 3)
+                nf = con.frame[:3] if con.geom1 == F1["index"].tip_geom else -con.frame[:3]
+                a = np.degrees(np.arccos(np.clip((R @ PALMAR_LOCAL) @ nf, -1, 1)))
+                worst = a if worst is None else max(worst, a)
+        out.append(np.nan if worst is None else float(worst))
+    return out
+
+
+
+
+def grip():
+    assert WRIST == "locked"
+    poses = load_poses()
+    prep, (e0, F0, e1, F1) = prepare(poses)
+    ang = start_angles(prep, e1, F1)
+    for pr, a in zip(prep, ang):
+        pr["start_deg"] = a
+    bins = np.histogram(ang, bins=[0, 40, 50, 60, 180])[0]
+    order = np.argsort(ang)
+    sel = sorted(int(order[i]) for i in np.round(np.linspace(0, len(order) - 1, GRIP_N)).astype(int))
+    apply_setting(e1, F1, dict(name="E4-10", cone=1, condim=4, impratio=10.0), True)
+    t0 = time.time()
+    rows = []          # one process: each sim takes ~0.1 s, so no pool (peak RSS 2.3 GB, both models)
+    for pi in sel:
+        pr = prep[pi]
+        for li in range(len(LOADS)):
+            for off in GRIP_OFFSETS:
+                res = hold_test(e1, F1, F0, pr["q_pad"], pr["dirs"], pr["pose"], LOADS[li], squeeze=off)
+                rows.append(dict(pose=pi, start_deg=pr["start_deg"], load=LOADS[li]["name"], offset=off, **res))
+    wall = time.time() - t0
+    for r in rows:
+        r.pop("viol", None)
+    with open(OUT / f"grip_sweep{OUT_TAG}.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    lines = [f"Grip strength vs index pad rolling: wrist {WRIST}, pad mesh, D12 (elliptic, condim 4, impratio 10, multi-CCD on); "
+             f"D3 lowering {LOWER_DEPTH * 100:.0f} cm; hold 1 s; {len(rows)} sims in {wall:.0f} s, 1 process",
+             f"index starting angle over the 34 re-seated poses: <40: {bins[0]}, 40-50: {bins[1]}, 50-60: {bins[2]}, >60: {bins[3]}",
+             f"poses (sorted by starting angle, evenly spaced): {sel}",
+             "per cell: held | index angle at end of hold (deg, mean of last 0.1 s) | max over hold | index-dorsal fraction | "
+             "r mean over hold | r end"]
+    for li, load in enumerate(LOADS):
+        lines.append(f"\nload {load['name']}: {load['mass'] * 1000:.0f} g, mu {load['mu']}")
+        lines.append(f"{'pose':>4} {'start':>5} | " + " | ".join(f"{'offset ' + format(o, 'g'):^27}" for o in GRIP_OFFSETS))
+        for pi in sel:
+            cells = []
+            for off in GRIP_OFFSETS:
+                r = next(x for x in rows if x["pose"] == pi and x["load"] == load["name"] and x["offset"] == off)
+                cells.append(f"{'H' if r['held'] else '-'} {r['idx_ang_end']:4.0f} {r['idx_ang_max']:4.0f} "
+                             f"{r['idx_dorsal_frac']:4.2f} {r['r_mean']:4.1f} {r['r_end']:4.1f}")
+            lines.append(f"{pi:>4} {ang[pi]:5.1f} | " + " | ".join(f"{c:^27}" for c in cells))
+        lines.append("summary per offset (over the poses): held k/n; median index angle at end; median rise over start; "
+                     "poses with any index-dorsal step; median r")
+        for off in GRIP_OFFSETS:
+            R = [x for x in rows if x["load"] == load["name"] and x["offset"] == off]
+            k = sum(x["held"] for x in R)
+            lo, hi = wilson(k, len(R))
+            rise = [x["idx_ang_end"] - x["start_deg"] for x in R]
+            fmax = [x["ftip_max"] for x in R]
+            lines.append(f"  offset {off:5.3f}: held {k}/{len(R)} ({100 * lo:.0f}-{100 * hi:.0f}%), angle end {np.nanmedian([x['idx_ang_end'] for x in R]):4.0f}, "
+                         f"rise {np.nanmedian(rise):+4.0f}, dorsal poses {sum(x['idx_dorsal_frac'] > 0 for x in R)}, "
+                         f"r {np.median([x['r_mean'] for x in R]):4.1f}, tip force max over hold median {np.median(fmax):4.1f} N "
+                         f"(max {max(fmax):4.1f}; > 10 N in {sum(f > 10 for f in fmax)}/{len(R)})")
+    txt = "\n".join(lines)
+    print(txt)
+    (OUT / f"grip_sweep{OUT_TAG}.txt").write_text(txt + "\n")
 
 
 # ---------------------------------------------------------------- commands
@@ -619,6 +712,8 @@ if __name__ == "__main__":
         geometry()
     elif cmd == "coulomb":
         coulomb()
+    elif cmd == "grip":
+        grip()
     elif cmd == "summarize":
         summarize([{k: (v == "True" if v in ("True", "False") else float(v) if k not in ("setting", "geometry", "load") else v)
                     for k, v in r.items()}

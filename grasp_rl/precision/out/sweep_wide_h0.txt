@@ -1,0 +1,5 @@
+region {"cx": 0.19, "cy": -0.04, "dxy": 0.02, "yaw_deg": 45.0, "dyaw_deg": 25.0, "side": [0.034, 0.04]}; placements 1500; seed 5; variant {'wrist': 'locked', 'tip_collision': 'pad'}; limits (40.0, 45.0, 50.0, 60.0); X = 20; hand raise 0 mm
+  covered at <= 40 deg: 162/1500
+  covered at <= 45 deg: 246/1500
+  covered at <= 50 deg: 349/1500
+  covered at <= 60 deg: 571/1500

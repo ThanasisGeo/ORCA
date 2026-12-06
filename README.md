@@ -161,6 +161,13 @@ config, so results stay traceable.
 branch `grasp`, which adds the grasp environment. This repo stores a pointer to one exact
 commit of it, so everybody runs the same environment.
 
+> **Currently local only (2026-12-06).** This repo points to `orca_sim` commit **`eee91be`**
+> (branch `precision-grasp`: the locked-wrist and pad-mesh scene variants, and the
+> `mj_setConst` fix). That commit is **not pushed** to the fork yet, so on another machine
+> `git submodule update` fails (the commit cannot be fetched) until it is. It will be pushed after
+> Michalis has checked with Thanasis. Until then, the precision-grasp work (`DECISIONS.md`,
+> `RESULTS.md` R6 onward) can only be reproduced on Michalis's machine.
+
 **Getting updates:**
 
 ```bash

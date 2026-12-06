@@ -1,0 +1,194 @@
+"""Phase 3 PILOT: residual PPO on Stage A (DECISIONS.md D16, PROPOSED-PILOT). Exploratory, not a reported result.
+
+    python precision/train_a.py <run_name> [--steps 20000000] [--scale 0.15] [--lr 3e-4] [--workers 12]
+                                [--baseline 0.55] [--throughput]
+
+- 16-d residual (+-scale rad) on the scripted pinch; the policy's mean output layer starts at zero, so at step 0
+  the deterministic policy is exactly the script.
+- Every 1M steps: deterministic evaluation on 100 selection seeds (100000..100099) in the main process.
+  At the end: all 200 selection seeds. Test seeds are never used here.
+- Stopping rules (overnight plan, STEP 3):
+    step 0: success must be within the scripted baseline's CI, else stop ("FALLBACK 3A")
+    at 5M: success more than 10 pp below the scripted baseline -> stop ("FALLBACK 3B")
+    after 8M: no improvement of the best over 3 consecutive evaluations -> stop (plateau)
+    3 evaluations in a row >= 90% -> stop (done)
+Outputs in runs_a/<run_name>/: log.json, eval_<steps>.json, model_<steps>.zip, obsrms_<steps>.npz, final files.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from placement import wilson  # noqa: E402
+from vecnorm_io import save_obs_rms  # noqa: E402
+
+RUNS = Path(__file__).resolve().parents[1] / "runs_a"
+
+
+def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", script=None, delay=0.0):
+    def _f():
+        time.sleep(delay)          # stagger start-up: each worker peaks at 2.15 GB while building the model
+        from stage_a import StageAEnv
+        return StageAEnv(library=library, split=split, stage=stage, residual_scale=scale, script=script)
+    return _f
+
+
+def evaluate(model, vn, env, seeds):
+    mean, var, clip, eps = vn.obs_rms.mean, vn.obs_rms.var, vn.clip_obs, vn.epsilon
+    rows = []
+    for s in seeds:
+        o, _ = env.reset(seed=s)
+        done = False
+        while not done:
+            a, _ = model.predict(np.clip((o - mean) / np.sqrt(var + eps), -clip, clip), deterministic=True)
+            o, r, te, tr, info = env.step(a)
+            done = te or tr
+        rows.append(info["episode_metrics"])
+    k = sum(r["success"] for r in rows)
+    lo, hi = wilson(k, len(rows))
+    F = [r for r in rows if r["static_feasible"]]
+    from collections import Counter
+    return dict(success=k / len(rows), k=k, n=len(rows), ci=[lo, hi],
+                success_feasible=sum(r["success"] for r in F) / max(len(F), 1), n_feasible=len(F),
+                phases=dict(Counter(r["failure_phase"] for r in rows)),
+                r_mean=float(np.median([r["r_mean"] for r in rows if "r_mean" in r] or [np.nan])),
+                nonprec=float(np.mean([r.get("hold_nonprec_frac_X20", 1.0) for r in rows])))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("name")
+    ap.add_argument("--steps", type=int, default=20_000_000)
+    ap.add_argument("--scale", type=float, default=0.15)
+    ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--workers", type=int, default=10)   # 12 x 1.4 GB + main > 20 GB (measured)
+    ap.add_argument("--stage", default="A0")
+    ap.add_argument("--baseline", type=float, required=True, help="scripted selection success (fraction)")
+    ap.add_argument("--baseline-ci", type=float, nargs=2, required=True)
+    ap.add_argument("--script", default="{}")
+    ap.add_argument("--init", help="continue from this model .zip (with its obsrms .npz next to it)")
+    ap.add_argument("--throughput", action="store_true", help="only measure PPO steps/s for ~2 min")
+    a = ap.parse_args()
+
+    import torch
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.callbacks import BaseCallback
+    from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
+
+    torch.set_num_threads(2)
+    script = json.loads(a.script)
+    run = RUNS / a.name
+    run.mkdir(parents=True, exist_ok=True)
+    cfg = dict(vars(a), ppo=dict(n_steps=400, batch_size=2400, n_epochs=5, gamma=0.99, gae_lambda=0.95,
+                                 clip_range=0.2, ent_coef=0.0, learning_rate=a.lr,
+                                 policy_kwargs=dict(net_arch=[256, 256], log_std_init=-1.0)))
+    (run / "config.json").write_text(json.dumps(cfg, indent=1))
+
+    venv = SubprocVecEnv([make("train", a.stage, a.scale, script=script, delay=6.0 * i) for i in range(a.workers)])
+    venv.seed(0)
+    venv = VecMonitor(venv)
+    vn = VecNormalize(venv, norm_obs=True, norm_reward=True, gamma=0.99, clip_obs=10.0)
+    pk = dict(cfg["ppo"]["policy_kwargs"])
+    ppo_kw = {k: v for k, v in cfg["ppo"].items() if k != "policy_kwargs"}
+    if a.init:
+        model = PPO.load(a.init, env=vn, device="cpu", **ppo_kw)
+        z = np.load(a.init.replace("model_", "obsrms_").replace(".zip", ".npz"))
+        vn.obs_rms.mean, vn.obs_rms.var = z["mean"], z["var"]
+    else:
+        model = PPO("MlpPolicy", vn, seed=0, verbose=0, device="cpu", policy_kwargs=pk, **ppo_kw)
+        with torch.no_grad():                       # mean output layer = 0 -> the script at step 0
+            model.policy.action_net.weight.zero_()
+            model.policy.action_net.bias.zero_()
+
+    eval_env = make("selection", a.stage, a.scale, script=script)()
+    log = dict(evals=[], stop=None, baseline=a.baseline, baseline_ci=a.baseline_ci)
+
+    if a.throughput:
+        t0 = time.time()
+        model.learn(total_timesteps=24_000, reset_num_timesteps=False)
+        t1 = time.time()
+        model.learn(total_timesteps=96_000, reset_num_timesteps=False)
+        sps = 96_000 / (time.time() - t1)
+        print(json.dumps(dict(ppo_steps_per_s=sps, warmup_s=t1 - t0, workers=a.workers)))
+        (run / "throughput.json").write_text(json.dumps(dict(ppo_steps_per_s=sps, workers=a.workers)))
+        venv.close()
+        return
+
+    def do_eval(steps, seeds):
+        t = time.time()
+        ev = evaluate(model, vn, eval_env, seeds)
+        ev.update(steps=steps, eval_s=time.time() - t, wall=time.strftime("%H:%M:%S"))
+        log["evals"].append(ev)
+        model.save(run / f"model_{steps}.zip")
+        save_obs_rms(vn, run / f"obsrms_{steps}.npz")
+        (run / "log.json").write_text(json.dumps(log, indent=1))
+        print(f"[{ev['wall']}] {steps:>10,} steps: success {ev['k']}/{ev['n']} ({ev['ci'][0]:.0%}-{ev['ci'][1]:.0%}), "
+              f"feasible {ev['success_feasible']:.0%}, phases {ev['phases']}, r {ev['r_mean']:.2f}, "
+              f"nonprec {ev['nonprec']:.3f} (eval {ev['eval_s']:.0f} s)", flush=True)
+        return ev
+
+    sel100 = [100_000 + i for i in range(100)]
+    ev0 = do_eval(0, sel100)
+    if not a.init and not (a.baseline_ci[0] - 1e-9 <= ev0["success"] <= a.baseline_ci[1] + 1e-9):
+        log["stop"] = "FALLBACK 3A: step-0 policy does not reproduce the scripted baseline"
+        (run / "log.json").write_text(json.dumps(log, indent=1))
+        print(log["stop"])
+        venv.close()
+        return
+
+    class Stopper(BaseCallback):
+        def __init__(self):
+            super().__init__()
+            self.next = 1_000_000
+
+        def _on_step(self):
+            if self.num_timesteps < self.next:
+                return True
+            self.next += 1_000_000
+            ev = do_eval(self.num_timesteps, sel100)
+            E = log["evals"]
+            s = self.num_timesteps
+            if 5_000_000 <= s < 6_000_000 and ev["success"] < a.baseline - 0.10:
+                log["stop"] = f"FALLBACK 3B: at {s:,} steps success {ev['success']:.0%} < baseline - 10 pp"
+                return False
+            if len(E) >= 3 and all(x["success"] >= 0.90 for x in E[-3:]):
+                log["stop"] = f"done: 3 evaluations in a row >= 90% (at {s:,})"
+                return False
+            if s >= 8_000_000 and len(E) >= 4:
+                best_before = max(x["success"] for x in E[:-3])
+                if all(x["success"] <= best_before for x in E[-3:]):
+                    log["stop"] = f"plateau: no improvement over 3 evaluations (at {s:,})"
+                    return False
+            return True
+
+    t0 = time.time()
+    model.learn(total_timesteps=a.steps, callback=Stopper(), reset_num_timesteps=not a.init)
+    log["train_s"] = time.time() - t0
+    log["stop"] = log["stop"] or f"reached {a.steps:,} steps"
+    # final: best checkpoint (by 100-seed success) on all 200 selection seeds
+    best = max(log["evals"], key=lambda x: (x["success"], x["steps"]))
+    from stable_baselines3 import PPO as _P
+    bm = _P.load(run / f"model_{best['steps']}.zip", device="cpu")
+    z = np.load(run / f"obsrms_{best['steps']}.npz")
+    vn.obs_rms.mean, vn.obs_rms.var = z["mean"], z["var"]
+    model = bm
+    fin = evaluate(model, vn, eval_env, [100_000 + i for i in range(200)])
+    fin.update(steps=best["steps"])
+    log["final_selection200"] = fin
+    (run / "log.json").write_text(json.dumps(log, indent=1))
+    print("STOP:", log["stop"])
+    print(f"final (best checkpoint {best['steps']:,}) on 200 selection seeds: {fin['k']}/200 "
+          f"({fin['ci'][0]:.1%}-{fin['ci'][1]:.1%}); phases {fin['phases']}")
+    venv.close()
+
+
+if __name__ == "__main__":
+    main()
