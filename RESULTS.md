@@ -1096,7 +1096,7 @@ fixed.
 
 ## R14. Per-worker memory reduction (2026-12-06, D2 planned item; after the D19 runs)
 
-**Code:** ORCA commit in which this section was added (see `git log`): `precision/light_worker.py`, `light_vec.py`
+**Code:** ORCA commit **`e3d253b`**: `precision/light_worker.py`, `light_vec.py`
 (light SubprocVecEnv), `scene_cache.py` (.mjb cache, `precision/cache/`, git-ignored), `stage_a.py` (`use_mjb`, off by
 default), `train_a.py` (`--light`, `--start-method`, `--stagger`; off by default), probes `memprobe.py`,
 `equiv_check.py`. `orca_sim` is **not** modified (`eee91be`).
