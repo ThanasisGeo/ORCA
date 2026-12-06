@@ -968,6 +968,45 @@ workers; at most 10M steps; same evaluation and stopping rules, on A1 selection 
     few mm.
 - Not used for anything yet (D14).
 
+**R12b. One-finger lift on the cache (option (b) prep, D7a check 5; PROVISIONAL)** (2026-12-06, after the D19 runs).
+**Code:** `precision/palmup_lift.py` (ORCA commit after `56d682c`, see the commit that adds this text);
+out/`palmup_lift_provisional.{csv,txt}`.
+- **Poses:** the 163 cache poses kept at every mass and μ (R12). Same scene, re-seat and grid
+  (4 masses × 3 μ).
+- **Protocol per pose, grid point and finger:**
+  - 1 s settle as in R12;
+  - one finger's target moves 0.3 rad (inf-norm) back along −Jᵀn over 0.2 s;
+  - the other two keep their targets (seated + 0.075 rad);
+  - 1 s hold.
+- **Kept if:** not dropped (within 20 mm), fingertip-only contact over the last 0.9 s, both remaining tips touching
+  at the end, drift < 5 mm from the lift start.
+- 5,868 sims, 142 s, 5 workers. No instability. All three tips were touching before every lift.
+
+| Mass | μ | Lift index (thumb + middle hold) | Lift middle (thumb + index hold) | Lift thumb (control) |
+|---|---|---|---|---|
+| 20 g | 0.5 / 0.8 / 1.2 | 76% / 86% / 86% | 83% / 90% / 90% | 0% |
+| 50 g | 0.5 / 0.8 / 1.2 | 63% / 83% / 84% | 75% / 87% / 86% | 0% |
+| 100 g | 0.5 / 0.8 / 1.2 | 37% / 64% / 79% | 58% / 80% / 80% | 0% |
+| 150 g | 0.5 / 0.8 / 1.2 | **19%** / 46% / 64% | **42%** / 64% / 70% | 0% |
+
+(n = 163 per cell; Wilson 95% CIs ±5–8 points, in the .txt.)
+
+- **Two-finger hold after a lift, per pose, at every mass and μ:**
+  - index lifted: 31/163;
+  - middle lifted: 63/163;
+  - **both lifts (needed for a gait that alternates them): 8/163.**
+- At ≥ 1 grid point: 141/163 (index lifted) and 148/163 (middle lifted).
+- **Thumb lift: 0/163 everywhere**, as expected: index and middle touch the same face, so no opposing pair is left.
+  The cube falls out (median drift 43–49 mm).
+- **The lift fails mostly with heavy, low-μ cubes.** At 150 g μ 0.5 the cube drops in 74 (index lifted) and 33
+  (middle lifted) of the 163 poses.
+  - Failures are mostly non-precision contact or a drop. Median drift is 2.6–5.8 mm, close to the 5 mm bar.
+- *Caveats:*
+  - Fixed joint targets: the remaining two fingers do not squeeze harder when the third lets go. A controller
+    could; this is a lower bound for what a policy can hold.
+  - Static holds only: no rotation was attempted.
+  - Option (b) stays a stretch goal (D7).
+
 ## R13. Stage A final runs (2026-12-06; D19)
 
 ### R13.0 Script V2 on the A2 object range (reference for D19)

@@ -1,0 +1,49 @@
+PROVISIONAL one-finger lift on the palm-up cache (D7a check 5, option (b)). 163 cache poses x 4 masses x 3 mu x 3 lifted fingers = 5868 sims; 142 s, 5 workers. Unstable: 0; three tips touching before the lift: 5868/5868.
+keep = two-finger hold after lifting: not dropped, fingertip-only over the last 0.9 s, both remaining tips touching at the end, drift < 5 mm.
+
+lifted thumb (remaining: index + middle):
+  mass g   mu      kept        95% CI  dropped  nonprec drift med
+      20  0.5    0/163    0.0-  2.3%      140      161     49.15
+      20  0.8    0/163    0.0-  2.3%      137      163     44.94
+      20  1.2    0/163    0.0-  2.3%      137      163     43.31
+      50  0.5    0/163    0.0-  2.3%      141      163     49.37
+      50  0.8    0/163    0.0-  2.3%      141      163     46.43
+      50  1.2    0/163    0.0-  2.3%      138      163     43.09
+     100  0.5    0/163    0.0-  2.3%      146      163     49.11
+     100  0.8    0/163    0.0-  2.3%      142      163     46.14
+     100  1.2    0/163    0.0-  2.3%      141      163     43.04
+     150  0.5    0/163    0.0-  2.3%      147      163     47.80
+     150  0.8    0/163    0.0-  2.3%      144      163     47.57
+     150  1.2    0/163    0.0-  2.3%      143      163     43.33
+  poses whose two-finger hold survives at every mass/mu: 0/163; at >= 1: 0/163
+lifted index (remaining: thumb + middle):
+  mass g   mu      kept        95% CI  dropped  nonprec drift med
+      20  0.5  124/163   69.0- 82.0%        3       21      3.00
+      20  0.8  140/163   79.7- 90.4%        2       11      2.59
+      20  1.2  140/163   79.7- 90.4%        1       11      2.64
+      50  0.5  102/163   54.9- 69.6%       10       31      3.57
+      50  0.8  135/163   76.3- 87.8%        7       17      2.94
+      50  1.2  137/163   77.7- 88.9%        1       12      2.88
+     100  0.5   60/163   29.8- 44.4%       30       63      5.81
+     100  0.8  105/163   56.8- 71.4%       14       36      3.53
+     100  1.2  129/163   72.3- 84.7%        6       19      3.14
+     150  0.5   31/163   13.7- 25.7%       74      100     13.09
+     150  0.8   75/163   38.5- 53.7%       27       57      5.15
+     150  1.2  104/163   56.2- 70.8%       19       37      3.54
+  poses whose two-finger hold survives at every mass/mu: 31/163; at >= 1: 141/163
+lifted middle (remaining: thumb + index):
+  mass g   mu      kept        95% CI  dropped  nonprec drift med
+      20  0.5  135/163   76.3- 87.8%        2       17      2.82
+      20  0.8  146/163   83.9- 93.4%        1       13      2.58
+      20  1.2  147/163   84.7- 93.9%        0       11      2.68
+      50  0.5  123/163   68.3- 81.4%        5       19      3.17
+      50  0.8  141/163   80.4- 90.9%        2       14      2.90
+      50  1.2  140/163   79.7- 90.4%        0       13      2.95
+     100  0.5   94/163   50.0- 65.0%       17       44      4.09
+     100  0.8  130/163   72.9- 85.2%        7       21      3.37
+     100  1.2  130/163   72.9- 85.2%        3       19      3.40
+     150  0.5   68/163   34.4- 49.4%       33       73      5.44
+     150  0.8  105/163   56.8- 71.4%       12       35      3.92
+     150  1.2  114/163   62.5- 76.5%        8       27      3.73
+  poses whose two-finger hold survives at every mass/mu: 63/163; at >= 1: 148/163
+poses where BOTH the index lift and the middle lift survive at every mass/mu (a full gait cycle could alternate them): 8/163
