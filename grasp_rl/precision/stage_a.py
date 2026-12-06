@@ -70,7 +70,8 @@ class StageAEnv(gym.Env):
     def __init__(self, library: str = "library_stageA.json", split: str = "train", stage: str = "A0",
                  residual_scale: float = 0.15, script: dict | None = None, reward: dict | None = None,
                  render_mode: str | None = None, lower_speed: float = 0.04, stageb: dict | None = None,
-                 use_mjb: bool | str = False, no_script: bool = False, rule3: str = "segment"):
+                 use_mjb: bool | str = False, no_script: bool = False, rule3: str = "segment",
+                 robust: dict | None = None):
         from orca_sim import OrcaHandGrasp
 
         kw = dict(side="left", motor_force_limit=CAP, wrist="locked", tip_collision="pad", render_mode=render_mode,
@@ -117,6 +118,10 @@ class StageAEnv(gym.Env):
         # (palm, thumb base, proximal/middle links) is non-precision; "x20" = the D19 rule (pad within X = 20 mm)
         assert rule3 in ("segment", "x20"), rule3
         self.rule3 = rule3
+        # D23 robustness check (evaluation only): pose_mm / yaw_deg, act_noise (rad), delay (env steps), massmu (+-frac),
+        # force_noise (N). Empty = nominal (no code path below changes anything).
+        self.rb = dict(robust or {})
+        self.obs_dp, self.obs_R = np.zeros(3), np.eye(3)
         self.tip_bodies = {int(self.F[n].tip_body) for n in FINGER_ORDER}
         self.geom_finger = {int(g): i for i, g in enumerate(self.tip_geom)}
         self.pad_loc = {n: pad_local(self.F[n], 10.0) for n in FINGER_ORDER}
@@ -246,10 +251,25 @@ class StageAEnv(gym.Env):
         if "mu" in options:
             mu = options["mu"]
         self.entry, self.mass, self.mu, self.side = entry, mass, mu, entry["side"]
-        self._set_object(self.side, mass, mu)
-        self._wp = self._script_targets(entry)
+        self.mass_obs, self.mu_obs = mass, mu
+        c_true, yaw_true = np.array(entry["c"]), entry["yaw"]
+        if self.rb:                                   # D23: perturbations from a separate RNG (nominal draws unchanged)
+            rr = self.rrng = np.random.default_rng([int(seed or 0), 77])
+            ang, sgn = rr.uniform(0, 2 * np.pi), rr.choice([-1.0, 1.0])
+            dp = self.rb.get("pose_mm", 0.0) / 1000 * np.array([np.cos(ang), np.sin(ang), 0.0])
+            dyaw = sgn * np.radians(self.rb.get("yaw_deg", 0.0))
+            c_true, yaw_true = c_true + dp, yaw_true + dyaw
+            self.obs_dp = dp
+            cz, sz = np.cos(-dyaw), np.sin(-dyaw)
+            self.obs_R = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1.0]])
+            a = self.rb.get("massmu", 0.0)
+            fm, fu = rr.uniform(1 - a, 1 + a), rr.uniform(1 - a, 1 + a)
+            self.mass, self.mu = mass * fm, mu * fu      # true values (D6, r); the observation keeps mass_obs / mu_obs
+            self.delay_q = []
+        self._set_object(self.side, self.mass, self.mu)
+        self._wp = self._script_targets(entry)          # planned from the library pose (entry c, yaw)
         e, m, d = self.inner, self.m, self.d
-        self._place(d, {}, np.array(entry["c"]), entry["yaw"])
+        self._place(d, {}, c_true, yaw_true)
         d.mocap_pos[e._table_mocap] = e._table_home
         d.ctrl[:] = self._wp[0]
         mujoco.mj_step(m, d, nstep=20)       # settle the cube on the table (as OrcaHandGrasp.reset)
@@ -267,6 +287,13 @@ class StageAEnv(gym.Env):
         a = np.clip(np.asarray(action, dtype=np.float32), -1.0, 1.0)
         e, m, d = self.inner, self.m, self.d
         tgt = np.clip(self.script_target(self.t) + self.residual_scale * a, self.ctrl_lo, self.ctrl_hi)
+        if self.rb:                                   # D23: delay, then target noise
+            k = int(self.rb.get("delay", 0))
+            if k:
+                self.delay_q.append(tgt)
+                tgt = self.delay_q.pop(0) if len(self.delay_q) > k else self._wp[0]
+            if self.rb.get("act_noise"):
+                tgt = np.clip(tgt + self.rrng.normal(0.0, self.rb["act_noise"], 16), self.ctrl_lo, self.ctrl_hi)
         d.ctrl[:] = tgt
         for _ in range(5):
             k = self.t * 5 + _ + 1                      # physics step count
@@ -379,6 +406,9 @@ class StageAEnv(gym.Env):
         ob = e._obj_body
         Ro = Rp.T @ d.xmat[ob].reshape(3, 3)
         po = Rp.T @ (d.xpos[ob] - pp)
+        if self.rb:                                   # D23: the policy sees the planned (erroneous) object pose
+            Ro = Rp.T @ self.obs_R @ d.xmat[ob].reshape(3, 3)
+            po = Rp.T @ (d.xpos[ob] - self.obs_dp - pp)
         v = d.qvel[e._obj_qvel:e._obj_qvel + 6]            # free joint: linear (world), angular (local)
         lin = Rp.T @ v[:3]
         ang = Rp.T @ (d.xmat[ob].reshape(3, 3) @ v[3:])
@@ -387,9 +417,11 @@ class StageAEnv(gym.Env):
             p, _ = pad_world(d, F[n], self.pad_loc[n])
             pads.append(Rp.T @ (p - pp) - po)
         tf = self.c["tipF"][20.0]
+        if self.rb.get("force_noise"):                # D23: noisy observed tip forces (reward / D6 use the true ones)
+            tf = np.maximum(0.0, tf + self.rrng.normal(0.0, self.rb["force_noise"], 5))
         obs = np.concatenate([
             d.qpos[e._act_qpos], d.qvel[e._act_qvel], self.script_target(min(self.t, self.ep_steps - 1)), self.prev_res,
-            po, Ro[:, 0], Ro[:, 1], lin, ang, [self.side / 2] * 3, [self.mass, self.mu],
+            po, Ro[:, 0], Ro[:, 1], lin, ang, [self.side / 2] * 3, [self.mass_obs, self.mu_obs],
             np.concatenate(pads), tf, (tf >= F_MIN).astype(float),
             [(Rp.T @ (np.array([0, 0, self.table_top()]) - pp))[2]], [self.t / self.ep_steps]])
         return obs.astype(np.float32)

@@ -35,7 +35,7 @@ def _init(args):
                           residual_scale=args.get("scale", 0.15), script=args["script"],
                           lower_speed=args.get("lower_speed", 0.04), stageb=args.get("stageb"),
                           use_mjb=args.get("mjb") or False, no_script=args.get("no_script", False),
-                          reward=args.get("reward"), rule3=args.get("rule3", "segment"))
+                          reward=args.get("reward"), rule3=args.get("rule3", "segment"), robust=args.get("robust"))
     _G["policy"] = None
     if args.get("policy"):
         import torch
@@ -123,6 +123,7 @@ def main():
     ap.add_argument("--no-mjb", action="store_true", help="build the scene from XML in every worker (D2 amendment: "
                                                           ".mjb cache is the default)")
     ap.add_argument("--no-script", action="store_true", help="D20: no script (open-pose target + s_j * a)")
+    ap.add_argument("--robust", default=None, help='D23 perturbations, e.g. \'{"pose_mm": 4, "yaw_deg": 5}\'')
     ap.add_argument("--rule3", default="segment", choices=["segment", "x20"], help="D6 rule 3: amended (default) or D19")
     ap.add_argument("--reward", default="{}", help="reward weights over D16 (only changes the logged rterm_* sums)")
     ap.add_argument("--workers", type=int, default=int(os.environ.get("ORCA_WORKERS", 6)))
@@ -132,7 +133,7 @@ def main():
     args = dict(library=a.library, split=a.split, stage=a.stage, script=json.loads(a.script), policy=a.policy,
                 vecnorm=a.vecnorm, scale=a.scale, lower_speed=a.lower_speed,
                 stageb=json.loads(a.stageb) if a.stageb else None, no_script=a.no_script,
-                reward=json.loads(a.reward) or None, rule3=a.rule3)
+                reward=json.loads(a.reward) or None, rule3=a.rule3, robust=json.loads(a.robust) if a.robust else None)
     if not a.no_mjb:
         from scene_cache import ensure_mjb
         args["mjb"] = str(ensure_mjb())
@@ -145,7 +146,7 @@ def main():
         w.writeheader()
         w.writerows(rows)
     hdr = (f"Stage A eval '{a.tag}': split {a.split} ({len(seeds)} seeds from {base}), stage {a.stage}, library {a.library}, "
-           f"lowering {a.lower_speed * 100:g} cm/s, stage B preview {a.stageb}, script {json.dumps(a.script and json.loads(a.script))}, policy {a.policy or 'none (scripted only)'}, no_script {a.no_script}, reward {a.reward}, scene {Path(args['mjb']).name if args.get('mjb') else 'XML'}")
+           f"lowering {a.lower_speed * 100:g} cm/s, stage B preview {a.stageb}, script {json.dumps(a.script and json.loads(a.script))}, policy {a.policy or 'none (scripted only)'}, no_script {a.no_script}, reward {a.reward}, robust {a.robust}, scene {Path(args['mjb']).name if args.get('mjb') else 'XML'}")
     txt = summarize(rows, hdr)
     (OUT / f"stageA_eval_{a.tag}.txt").write_text(txt + "\n")
     print(txt)

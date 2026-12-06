@@ -17,13 +17,14 @@ GUARD_GB=${ORCA_GUARD_GB:-4}
 STEPS=${STEPS:-6000000}
 CKPTS=${CKPTS:-"1000000 2000000 3000000 4000000 5000000 6000000"}
 SUFFIX=${SUFFIX:-}
-NAMES="D20_noscript_s0 D21_band_asym_s0 D22_band_none_s0"
+NAMES=${NAMES:-"D20_noscript_s0 D21_band_asym_s0 D22_band_none_s0"}
 
 args_for() {   # extra train/eval arguments per run
   case $1 in
     D20_noscript_s0*)  echo "--no-script" ;;
     D21_band_asym_s0*) echo "--reward {\"band_lo\":-0.5,\"band_hi\":-0.02}" ;;
     D22_band_none_s0*) echo "--reward {\"force_band\":0.0}" ;;
+    D19amend_s0*)      echo "" ;;     # D19 config under the amended D6 rule 3 / D16 nonprec (the defaults)
   esac
 }
 

@@ -189,8 +189,9 @@ below its distal segment) or a proximal/middle link of a finger**, on ≥ 5% of 
 - *Unchanged:* rules 1, 2, 4, 5. Rule 2 and the grip ratio r still count only pad contacts within X = 20 mm.
 - *Also reported:* the old rule 3 (`success_X20`, and X = 15 / 25) next to the new headline.
 - *Consequence for training:* the D16 success bonus (+20) follows the headline success, so it uses the new rule in
-  any run trained from now on. The D16 per-step `nonprec` penalty (−1) still uses the old X = 20 test; whether it
-  follows the amendment is open (Michalis).
+  any run trained from now on. The D16 per-step `nonprec` penalty (−1) **follows the amendment too** (DECIDED,
+  2026-12-06, Michalis): −1 per step with a contact by the palm, thumb base or a proximal/middle link; contacts on a
+  fingertip segment outside the 20 mm zone are no longer penalised. `rule3="x20"` keeps the D19 reward and metrics.
 - *Code:* `stage_a.py` (`rule3="segment"`, the default; `rule3="x20"` reproduces the D19 runs exactly).
 
 **Also reported:**
@@ -711,6 +712,10 @@ A 10-worker start was killed by the memory watchdog at 61 s (5 GB free: other pr
 the PC hold about 10 GB). **The pilot uses 8 workers** (about 12 GB). Expected about 3,500
 steps/s, so 20M steps ≈ 1.6 h of training plus about 15 min of evaluations.
 
+**Amendment (DECIDED, 2026-12-06, Michalis):** the `nonprec` term (−1 per step) uses the amended D6 rule 3
+(fingertip segment): it applies only to a contact ≥ 0.05 N by the palm, the thumb base or a proximal/middle link.
+Applies to every run trained from now on; the D19 runs used the old term (pad within X = 20 mm).
+
 ## D19. Stage A final runs (DECIDED, 2026-12-06, Michalis; D1 approval)
 
 Written before the runs. Code: `precision/train_a.py --fixed --curriculum A0,A1,A2 --eval-stage
@@ -844,6 +849,15 @@ and total force).
   percentile of the total contact force over the hold; the chosen checkpoint; the chosen checkpoint on the 500 test
   seeds with exact McNemar against D19 seed 0 (`final_s0_test`).
 - Stage B (D18) stays PROPOSED until these results answer the band question.
+- **Update before the start (2026-12-06 ≈ 19:45; Michalis away for 2 h, asked for the next experiments to be
+  pipelined):** all three runs train under the **amended D6 rule 3 and the amended D16 `nonprec` term** (the code
+  defaults since 708e388 / 12a1195; D20 too). Their comparison D19 seed 0 was trained under the old rule, so a
+  difference to D19 mixes the band change with the rule change. To separate them, a **fourth run `D19amend_s0`**
+  (the D19 config unchanged, under the amended rule and term; seed 0, 6M, same pipeline) is queued **alone after the
+  batch** (D2: 1 or 3 jobs). It adds no new definition; Michalis can cancel it. D21/D22 are then reported against
+  both D19 seed 0 and `D19amend_s0`.
+- Order (one chain, `logs/chain_20261206`): D23 robustness check (running) → action-saturation measurement
+  (`sat_check.py`, ≈ 5 min, eval only) → D20 + D21 + D22 in parallel (≈ 1.5 h) → `D19amend_s0` alone (≈ 1 h).
 - **D1 numbers (shown to Michalis before the start):** expected wall ≈ **1 h 25 min – 1 h 50 min** for all three
   (training 6M at ≈ 1,330 PPO steps/s per job with three jobs (R15c) ≈ 75 min, plus 7 in-run evaluations of
   ≈ 45 s each, then 6 selection evaluations (≈ 20–30 s each) and one test evaluation (≈ 1 min) per run; the upper
@@ -853,6 +867,32 @@ and total force).
 - Code: `precision/par3.sh` (pipelines, guards, thermal log, fall-back; smoke test and a forced-kill test passed
   2026-12-06); `--no-script` and `--reward` in `train_a.py` / `eval_a.py`; default config still bit-identical to
   D19 (102,400-step trace: 64/64 rows and final parameters identical to R14b).
+
+## D23. Robustness check: script vs policy under sim-to-real errors (DECIDED to run, 2026-12-06, Michalis; evaluation only)
+
+**Question:** is the script's lead in simulation (R13.6: script 91.2%, policy 96.3% under the amended D6) robust to the
+errors a real hand has, or does it rely on exact state and ideal actuators? No training; nothing alongside.
+
+**Episodes:** the 500 A2 test seeds (D9), the chosen D19 checkpoints (1M, seeds 0, 1, 2) and script V2, amended D6
+(headline). Perturbations are drawn from a separate RNG per test seed (`seed`, 77), so the nominal episode draws are
+unchanged and every condition is paired with the nominal one and across script/policy.
+
+| Condition | Levels | What changes | Affects |
+|---|---|---|---|
+| cube pose error | 2 mm / 2°, 4 mm / 5°, 6 mm / 8° | the cube is placed off the planned pose by that distance (random horizontal direction) and yaw (random sign); the script plans, and the policy observes, the planned pose (object pose in the observation = true pose minus the error) | both |
+| joint-target noise | σ = 0.02, 0.05 rad | Gaussian noise on every actuator target, each env step | both |
+| actuation delay | 1, 2 env steps (10, 20 ms) | the target applied is the one from k steps earlier | both |
+| mass / μ mismatch | ±20%, ±40% | true mass and μ = drawn value × U(1 − a, 1 + a) each; the observation keeps the drawn value; D6 and r use the true values | both (only the policy observes mass/μ) |
+| fingertip-force noise | σ = 0.1, 0.3 N | Gaussian noise on the observed tip forces (and the contact flags derived from them); reward and D6 use the true forces | policy only (script does not observe) |
+
+**Report:** per condition and level: success (Wilson CI) for the script and each policy seed, the change from nominal,
+paired exact McNemar script vs policy, held-at-end rate. Hypothesis: the script degrades faster than the policy
+under pose error and actuator noise (it is open loop); the policy may degrade under mass/μ mismatch and force noise
+(it relies on those inputs).
+
+**Code:** `stage_a.py` option `robust` (default none: identical episodes, checked before the run);
+`eval_a.py --robust '{...}'`; `precision/robust_check.sh`; ≈ 42 evaluations, one at a time, 12 workers
+(≤ 18 threads, ≈ 5 GB), expected ≈ 20–30 min.
 
 ## D18. Stage B: perturbations during the hold (PROPOSED, 2026-12-06; nothing run)
 
