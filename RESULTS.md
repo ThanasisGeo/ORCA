@@ -913,3 +913,39 @@ workers; at most 10M steps; same evaluation and stopping rules, on A1 selection 
   92.3–98.0%); over static_feasible 100%. All 8 failures are the placements without a pose.
 - **The A0 checkpoint already handled A1 objects** (98/100 before any A1 training); the
   continuation did not measurably change it.
+
+## R12. Palm-up grasp cache, PROVISIONAL (2026-12-06, overnight step 4c; D14 PREP, does not scope D7)
+
+**Code:** ORCA commit **`COMMIT_R12`**, `precision/palmup_cache.py`; out/`palmup_cache_provisional.{csv,txt}`.
+
+**Setup:**
+- The 594 valid palm-up three-finger poses (thumb + index + middle) from R5, cube side
+  36 mm. Locked wrist, pad mesh, D12 contact settings.
+- Palm-up mount as in `stagec.py`; R3 found it equals upstream's palm-up mount, mirrored for
+  the left hand.
+- Each finger is first re-seated: backed off along −Jᵀn until the pad mesh no longer
+  penetrates, because R5 used the core hull.
+- Then 1 s settle with fixed joint targets: the seated pose plus 0.075 rad along Jᵀn (D17's
+  offset) for the three fingers.
+- **Kept** if not dropped (within 20 mm), fingertip-only contact (D4/D4a, X = 20) over the
+  last 0.9 s, all three tips touching at the end, and drift < 5 mm.
+- Grid: mass 20/50/100/150 g × μ 0.5/0.8/1.2; 7,128 settles, 2.6 min, no numerical
+  instability.
+
+| Mass | μ 0.5 | μ 0.8 | μ 1.2 |
+|---|---|---|---|
+| 20 g | 229/594 = 38.6% | 270 = 45.5% | 277 = 46.6% |
+| 50 g | 217 = 36.5% | 265 = 44.6% | 267 = 44.9% |
+| 100 g | 203 = 34.2% | 258 = 43.4% | 266 = 44.8% |
+| 150 g | 180 = 30.3% | 248 = 41.8% | 269 = 45.3% |
+
+(Wilson 95% CIs are ±3.5–4 points; full table in the .txt.)
+- **Poses kept at every mass and μ: 163/594**; at at least one: 310/594.
+- Rejections:
+  - **Non-precision contact** is the most common, in 155–252 settles per cell. A pose found
+    statically on the core hull often touches with a proximal link once the pad mesh is
+    seated and squeezed.
+  - **Drops** grow with mass and lower μ: 28 at 20 g μ 1.2, up to 121 at 150 g μ 0.5.
+  - Median drift is 2.8–6.1 mm, against the 5 mm bar. The squeeze alone moves the cube a
+    few mm.
+- Not used for anything yet (D14).
