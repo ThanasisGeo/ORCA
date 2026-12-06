@@ -172,6 +172,40 @@ finger gaiting, so three-finger grasps. Reachability results for the scoping are
 Earlier proposal, kept for reference: θ ≥ 90° about the palm normal, d ≤ 2 cm drift, no
 drop, fingertip-only contact, 6 s.
 
+**Scoping options (PROPOSED for discussion, 2026-12-06; nothing run).** Both palm-up, locked wrist,
+pad mesh, D12, cube side 36 mm, 10 ms control step. Compute at the Stage A rate of **≈ 2,200 PPO
+steps/s** (8 workers; R10.2): **1M steps ≈ 7.6 min; 10M ≈ 1.3 h; 100M ≈ 12.6 h; 1B ≈ 5.3 days**,
+per training seed. A 6 s episode is 600 steps, so ≈ 13,000 episodes per hour. Step budgets below
+are **hypotheses**; none has been measured for these tasks.
+
+*(a) Two-finger pivot about the pinch axis to 90°.*
+- Start: palm-up thumb–index poses whose kinematic pivot range reaches ≥ 90° (R5: 39% of 300 poses,
+  so about 300 of the 790 two-finger poses), then settled as in R12 (a two-finger cache, minutes).
+- What turns the cube: the pinch axis is fixed by the two pads, so the cube turns only under a
+  torque about that axis: **gravity** (relax the grip so the cube swings) or a **push from the middle
+  finger**. With condim 4 (D12) the pads' torsional friction resists and holds the turn, which is
+  what makes it controllable. Contacts do not change, so no gaiting.
+- Success sketch: θ about the pinch axis ≥ 90°, both pads in contact throughout (D4/D4a), no drop,
+  no non-precision contact, axis drift ≤ 1 cm, 6 s.
+- Policy: a scripted reach-grip-relax + residual, as in Stage A, or full joint targets.
+- Hypothesis: 20–50M steps per seed (≈ 2.5–6.3 h); 3 seeds ≈ 8–19 h. Closer to Stage A (same
+  pinch, same rules); a smaller result (the turn is about the axis the pinch already defines).
+
+*(b) Rotation about the palm normal with three-finger gaiting, from the 163-pose cache (R12).*
+- Start: the 163 poses kept at every mass and μ (R12, PROVISIONAL; D14).
+- R5: the three-finger pinch axis lies roughly along the palm (median 65° from the palm normal), so
+  a turn about the palm normal moves the pinch axis itself. Past the joint limits this needs
+  **regrasps**: lift one finger, keep the cube in a two-finger pinch, place it again. Each gait
+  cycle needs a stable two-finger hold palm-up while the third finger moves.
+- Success: the D7 reference above (θ ≥ 90° about the palm normal, drift ≤ 2 cm, no drop,
+  fingertip-only, 6 s), plus a milestone: ≥ 45° with at most one regrasp.
+- Hypothesis: contact switching from scratch is a long-horizon exploration problem, 200M–1B steps
+  per seed (≈ 1–5 days), 3 seeds ≈ 3–16 days at this rate; feasible on this PC only with a
+  **scripted gait** (finger order and timing) plus a residual, which would bring it closer to (a).
+  Unknown: whether 2-finger palm-up holds of the cache poses survive a lifted third finger; a
+  short static check (the R12 method, about 3 min, with one finger released) would answer it first.
+
+
 ## D8. Stage A object range, curriculum and placement (DECIDED, 2026-12-05, Michalis)
 
 **Curriculum (DECIDED, 2026-12-05, Michalis):**
@@ -558,6 +592,57 @@ D8 bar is met for the current stage).
 **Expected runtime** (from the pilot, R10.2: about 2,200 steps/s with 8 workers, evaluations
 included; start-up about 1 min): training ≈ 46–50 min per seed; checkpoint choice (6 × 200
 episodes) and test (500) ≈ 4 min. **≈ 55 min per seed, ≈ 2.8 h for the three.**
+
+## D18. Stage B: perturbations during the hold (PROPOSED, 2026-12-06; nothing run)
+
+Motivation: R11 (preview, A0, pilot checkpoint). **Re-expressed in units of the object's weight**
+(R11b): the policy holds as well as the script for pushes **< 1.5·m·g**, then falls behind: 84% vs
+98% at 1.5–3·m·g, 57% vs 93% at 3–6·m·g, 23% vs 89% at 6–10·m·g (no-pose placements left out;
+McNemar p ≤ 1e-6 in each of those bins). The residual learned a light grip (median r 2.5 against the
+script's ≈ 8), which D6's band asks for.
+
+**Conditions (evaluation):**
+
+| Condition | Definition |
+|---|---|
+| Reference | D3 lowering, no perturbation (= Stage A) |
+| Push k = 0.5, 1, 2 | a force of **k·m·g** on the cube's centre for **0.1 s**, horizontal, direction uniform on the circle; onset uniform in **2.7–3.5 s** (inside D6's hold window 2.5–4.0 s, leaving ≥ 0.4 s to recover). Direction and onset come from the episode seed |
+| Table drop | the table is removed instantly at 1.5 s instead of lowered (D3's old task) |
+
+Object range A2; D6 headline success and "held" are scored as in Stage A. The push is applied with
+`xfrc_applied` (already in `stage_a.py`, today with fixed newtons and a fixed time; to change to
+k·m·g and a random onset).
+
+**Training (proposal):**
+- Continue from each seed's **Stage A chosen checkpoint** (D19) and its observation statistics.
+- In training episodes: with probability **0.5** a push with k drawn uniformly from **[0, 2.5]**
+  (slightly beyond the evaluated range); with probability 0.1 a table drop; otherwise none.
+- Reward: D16 unchanged, **including the r band penalty (1.3–3, weight −0.1)**. The drop penalty
+  (−20) is what should teach a firmer or reactive grip. *Hypothesis:* the policy will either grip
+  harder all the time (r above the band, a small constant penalty) or learn to squeeze after a push.
+  The metrics below tell these apart.
+- Observation and action space unchanged (D11): object velocity, tip forces and contacts are
+  already observed, so the push is visible to the policy without new inputs.
+- Budget: 3M steps per seed (≈ 25 min each at 2,200 steps/s), 3 seeds; evaluation every 1M on 100
+  selection seeds per condition (A2), checkpoint chosen on 200 selection seeds (mean held rate over the
+  push conditions, provided reference success drops by ≤ 3 pp), test once on 500 seeds per condition.
+
+**Metrics (per condition, per seed and pooled; Wilson CIs; exact McNemar vs the Stage A policy and
+vs script V2 on the same seeds):**
+- **Held rate** per push level (not dropped, thumb + another tip in contact at the end), and D6
+  headline success.
+- **Reactive grip:**
+  - r_pre = median r over the 0.1 s before the onset;
+  - r_post = median r over 0.2 s, starting when the push ends (0.1–0.3 s after the onset);
+  - Δr = r_post − r_pre, and the ratio r_post / r_pre;
+  - **t_rise** = time from the onset until r first reaches 1.2 × r_pre (censored at the episode
+    end; reported as the median and the fraction that never rise).
+  - The same for the script, which has no reaction by construction; it is the control.
+- Cube displacement and rotation caused by the push (max over 0.5 s after the onset); D10 slip.
+- Reference (no push) success, to check that Stage A is not lost.
+
+**Open for Michalis:** the push probability and k range in training; whether the band penalty
+should be suspended for 0.5 s after a push (left unchanged here, as asked); budget.
 
 ## D14. Stage C palm-up grasp cache (PROPOSED, 2026-12-05, Michalis)
 

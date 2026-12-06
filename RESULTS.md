@@ -894,6 +894,24 @@ fail in every condition.
   force band, if push robustness matters. D6's band (r 1.3–3) and robustness pull in
   opposite directions.
 
+**R11b. The same runs in units of the object's weight** (2026-12-06; no new runs, from the R11 CSVs,
+commit `1105fac`). Each episode's push in N divided by its m·g (A0 masses 20–100 g, so the three
+fixed forces span 0.51–9.8·m·g). Held rate per bin, the 8 no-pose placements left out (they fail
+in every condition); exact McNemar, paired on (seed, push).
+
+| Push / (m·g) | Episodes | Script V2: held | Policy (3M): held | Held only by script / only by policy | Exact McNemar |
+|---|---|---|---|---|---|
+| 0.5–0.75 | 74 | 74/74 = 100% (95.1–100%) | 74/74 = 100% (95.1–100%) | 0 / 0 | p = 1 |
+| 0.75–1.5 | 157 | 157/157 = 100% (97.6–100%) | 156/157 = 99.4% (96.5–99.9%) | 1 / 0 | p = 1 |
+| 1.5–3 | 192 | 188/192 = 97.9% (94.8–99.2%) | 162/192 = 84.4% (78.6–88.8%) | 28 / 2 | p = 9e-7 |
+| 3–6 | 118 | 110/118 = 93.2% (87.2–96.5%) | 67/118 = 56.8% (47.8–65.4%) | 47 / 4 | p = 2e-10 |
+| 6–10 | 35 | 31/35 = 88.6% (74.0–95.5%) | 8/35 = 22.9% (12.1–39.0%) | 23 / 0 | p = 2e-7 |
+
+- Below 1.5·m·g the residual policy is as robust as the script. The gap opens at 1.5·m·g and
+  widens with the push. The script loses only 2–11% even at 3–10·m·g.
+- Caveat: the bins mix push levels and masses (a 6–10·m·g bin is light cubes pushed with 1–2 N),
+  and the bin sizes differ. A0 only. Input for D18.
+
 ### R10.3 A1 continuation `pilot_A1_from3M` (PILOT, overnight step 4b)
 
 **Code:** ORCA commit **`54a5c54`**. From `pilot_A0_s0/model_3000000` (and its
@@ -949,3 +967,18 @@ workers; at most 10M steps; same evaluation and stopping rules, on A1 selection 
   - Median drift is 2.8–6.1 mm, against the 5 mm bar. The squeeze alone moves the cube a
     few mm.
 - Not used for anything yet (D14).
+
+## R13. Stage A final runs (2026-12-06; D19)
+
+### R13.0 Script V2 on the A2 object range (reference for D19)
+
+**Code:** ORCA commit **`1105fac`** (the eval code of `1c0cc05`). `eval_a.py --stage A2 --script
+'{"backoff": 0.15}'`; out/`stageA_eval_V2_A2{,_test}.{csv,txt}`.
+
+| Seeds | D6 headline success | Over static_feasible | Held at the end | Failure phases |
+|---|---|---|---|---|
+| 200 selection | 167/200 = 83.5% (77.7–88.0%) | 165/190 = 86.8% (81.3–90.9%) | 190/200 = 95.0% | hold 25, approach 8 |
+| 500 test | **418/500 = 83.6%** (80.1–86.6%) | 408/471 = 86.6% (83.3–89.4%) | 478/500 = 95.6% | hold 64, approach 17, closure 1 |
+
+The selection CI (77.7–88.0%) is D19's step-0 check; the test rows are the paired comparator.
+
