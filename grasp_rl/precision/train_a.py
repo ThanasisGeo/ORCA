@@ -148,17 +148,22 @@ def main():
         return
 
     class Stopper(BaseCallback):
+        """Rules on steps counted from the start of this run (a continuation starts at 0 too)."""
         def __init__(self):
             super().__init__()
+            self.start = None
+
+        def _on_training_start(self):
+            self.start = self.num_timesteps
             self.next = 1_000_000
 
         def _on_step(self):
-            if self.num_timesteps < self.next:
+            s = self.num_timesteps - self.start
+            if s < self.next:
                 return True
             self.next += 1_000_000
-            ev = do_eval(self.num_timesteps, sel100)
+            ev = do_eval(s, sel100)
             E = log["evals"]
-            s = self.num_timesteps
             if 5_000_000 <= s < 6_000_000 and ev["success"] < a.baseline - 0.10:
                 log["stop"] = f"FALLBACK 3B: at {s:,} steps success {ev['success']:.0%} < baseline - 10 pp"
                 return False
@@ -173,7 +178,7 @@ def main():
             return True
 
     t0 = time.time()
-    model.learn(total_timesteps=a.steps, callback=Stopper(), reset_num_timesteps=not a.init)
+    model.learn(total_timesteps=a.steps, callback=Stopper(), reset_num_timesteps=True)
     log["train_s"] = time.time() - t0
     log["stop"] = log["stop"] or f"reached {a.steps:,} steps"
     # final: best checkpoint (by 100-seed success) on all 200 selection seeds

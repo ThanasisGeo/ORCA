@@ -862,3 +862,34 @@ worker-import fix and the memory changes in this commit), `orca_sim` `eee91be`.
   D6's band (median 2.5).
 - *Caveats:* one training seed; selection seeds were used both for the stopping rule and
   for this number; object range A0 only. Not a test-seed result.
+
+## R11. Stage B PREVIEW on the pilot checkpoint (2026-12-06, overnight step 4a; Stage B is not defined yet)
+
+**Code:** ORCA commit **`COMMIT_R11`**. `eval_a.py --stageb`; pilot checkpoint
+`pilot_A0_s0/model_3000000` (R10.2) and script V2 alone, both on the **200 selection
+seeds**, object range A0.
+- **Drop:** the table is removed instantly at 1.5 s instead of being lowered (D3's old task).
+- **Push:** a force of 0.5, 1 or 2 N on the cube for 0.1 s at 3.0 s (inside the hold
+  window), horizontal, in a random direction drawn from the episode seed. A0 cubes weigh
+  0.2–1.0 N.
+- **Held** = not dropped, and the thumb plus another tip in contact at the end.
+
+| Condition | Script V2: held | Policy (3M): held | Paired: held only by script / only by policy | Exact McNemar |
+|---|---|---|---|---|
+| D3 lowering (reference) | 192/200 = 96.0% (92.3–98.0%) | 192/200 = 96.0% (92.3–98.0%) | 0 / 0 | p = 1 |
+| Table dropped instantly | 192/200 = 96.0% | 192/200 = 96.0% | 0 / 0 | p = 1 |
+| Push 0.5 N | 192/200 = 96.0% | 187/200 = 93.5% (89.2–96.2%) | 5 / 0 | p = 0.06 |
+| Push 1 N | 192/200 = 96.0% | **168/200 = 84.0%** (78.3–88.4%) | 24 / 0 | **p = 1e-7** |
+| Push 2 N | 176/200 = 88.0% (82.8–91.8%) | **112/200 = 56.0%** (49.1–62.7%) | 70 / 6 | **p = 6e-15** |
+
+D6 headline success in the same runs (script / policy): drop 84.0% / 96.0%; push 0.5 N
+84.5% / 90.0%; 1 N 83.5% / 75.0%; 2 N 72.5% / 46.0%. The 8 placements without a pose
+fail in every condition.
+
+- **Surprising: the trained residual is less robust to pushes than the script.** It learned
+  to grip lightly (median r 2.5, inside D6's band, against the script's r ≈ 8), which the
+  Stage A reward encourages. With less normal force, 1–2 N pushes slide the cube out.
+- Dropping the table instantly makes no difference to either, at A0 masses.
+- *Hypothesis, not tested:* Stage B will need perturbations during training, or a higher
+  force band, if push robustness matters. D6's band (r 1.3–3) and robustness pull in
+  opposite directions.
