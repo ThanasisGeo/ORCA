@@ -77,9 +77,13 @@ palm-down; Stage C is palm-up (R5). How the palm-up cache is built is proposed i
   d. Training-level check (R14b): same seed, 8 workers, 102,400 steps, old vs new and new twice: **bit-identical**.
 - **Worker count stays 8 with the D19 config for everything** (Michalis, 2026-12-06). Not 16 and not 16 with
   n_steps 200: shorter segments per worker change the data mix, so that is a different config.
-- *Being measured:* whether two 8-worker jobs at once give clearly more total throughput (it would change the
-  "nothing runs alongside a heavy job" rule; proposal only, not used before approval). Tests and sweeps still never
-  run alongside a training job.
+- **Torch threads per job: 2** (as in D19; `train_a.py --torch-threads 2`, the default). 1 or 4 threads change the
+  PPO update's float sums and the run differs from the first update on (R15d). Pinning and running next to another
+  job do not change results.
+- *Measured (R15), no decision yet:* two jobs at once 1.23–1.40× and three 1.79× the total throughput of one job,
+  but the CPU sits at its thermal limit (TCPU 100 °C, P-cores about 2.6 GHz instead of 4.5–4.8) and the thread
+  counts (20 and 30) exceed the 18 above. Parallel seeds are not the default until Michalis decides. Tests and
+  sweeps still never run alongside a training job.
 - Evaluation uses a separate, fixed set of environments (see D9).
 
 ## D3. How the object is lifted in Stage A (DECIDED, 2026-12-05, Michalis)
