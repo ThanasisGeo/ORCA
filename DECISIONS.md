@@ -52,6 +52,16 @@ palm-down; Stage C is palm-up (R5). How the palm-up cache is built is proposed i
   (R10.1): one Stage A worker uses **1.3 GB steady and 2.15 GB at start-up**; the main
   process and overhead about 1.4 GB. 8 workers ≈ 12 GB. Other programs on the lab PC hold
   about 10 GB, so 10 workers were killed by the watchdog (5 GB free). Workers start 6 s apart.
+- *Planned (Michalis, 2026-12-06; after the D19 runs, nothing during them):* **reduce per-worker memory**. CPU sits
+  at 25–35% during training, so memory is the bottleneck. PSS per worker measured after each step:
+  1. workers import only the env (mujoco, numpy): env construction in a light module, no torch/SB3 at module level;
+  2. SubprocVecEnv start method: fork vs forkserver vs spawn (fork checked for hangs over a 10-minute run);
+  3. the Stage A scene variant compiled once and saved as `.mjb`, loaded by the workers (aimed at the 2.15 GB
+     start-up spike);
+  4. duplicate models or MjData copies in the env.
+  Check for each change: the same seed gives an identical episode (same D10 metrics) before and after. Then the
+  maximum worker count within D2 and the measured steps/s. *Note:* a different worker count changes PPO's rollout
+  size (n_steps × workers), so it is a config change for future runs, not for D19.
 - Evaluation uses a separate, fixed set of environments (see D9).
 
 ## D3. How the object is lifted in Stage A (DECIDED, 2026-12-05, Michalis)
