@@ -836,7 +836,7 @@ env step), PPO as in D16.
 
 ### R10.2 Pilot run `pilot_A0_s0` (PILOT: exploratory, selection seeds only, not a reported result)
 
-**Code:** ORCA commit **`COMMIT_R10`** (the pilot ran on the code of `f113baf` plus the
+**Code:** ORCA commit **`419a1b6`** (the pilot ran on the code of `f113baf` plus the
 worker-import fix and the memory changes in this commit), `orca_sim` `eee91be`.
 - Config D16; script V2 (D17); object range A0; training seed 0; **8 workers**.
 - Run folder `grasp_rl/runs_a/pilot_A0_s0/` (git-ignored). Log and config copied to
