@@ -755,7 +755,7 @@ at least 10 GB free throughout:
 
 ## R9. Phase 2.2: scripted precision-grasp baseline (2026-12-06, overnight STEP 2)
 
-**Code:** ORCA commit **`COMMIT_R9`**, `orca_sim` `eee91be` (local only). Env
+**Code:** ORCA commit **`f113baf`**, `orca_sim` `eee91be` (local only). Env
 `precision/stage_a.py` (D3 timeline, D5/D6/D10, D11 observation, D12 settings, locked wrist,
 pad mesh). Evaluator `precision/eval_a.py`. Scripted only: the residual is zero.
 
