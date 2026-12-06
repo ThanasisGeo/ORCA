@@ -70,7 +70,7 @@ class StageAEnv(gym.Env):
     def __init__(self, library: str = "library_stageA.json", split: str = "train", stage: str = "A0",
                  residual_scale: float = 0.15, script: dict | None = None, reward: dict | None = None,
                  render_mode: str | None = None, lower_speed: float = 0.04, stageb: dict | None = None,
-                 use_mjb: bool | str = False):
+                 use_mjb: bool | str = False, no_script: bool = False):
         from orca_sim import OrcaHandGrasp
 
         kw = dict(side="left", motor_force_limit=CAP, wrist="locked", tip_collision="pad", render_mode=render_mode,
@@ -126,6 +126,12 @@ class StageAEnv(gym.Env):
                 self.body_cat[b] = "thumb_base"
             else:
                 self.body_cat[b] = "proximal"
+        # D20 (no script): the target stays at the open pose; joint target = open + s_j * a_j with
+        # s_j = max(open - lower limit, upper limit - open), so a = 0 is the open hand and the full range is reachable
+        self.no_script = bool(no_script)
+        if self.no_script:
+            self.open_t = self._open_target()
+            self.residual_scale = np.maximum(self.open_t - self.ctrl_lo, self.ctrl_hi - self.open_t)
         self.action_space = spaces.Box(-1.0, 1.0, shape=(16,), dtype=np.float32)
         self.observation_space = spaces.Box(-np.inf, np.inf, shape=(111,), dtype=np.float32)
         self.entry = None
@@ -166,13 +172,20 @@ class StageAEnv(gym.Env):
         d.qpos[e._obj_qpos + 3:e._obj_qpos + 7] = _quat_yaw(yaw)
         mujoco.mj_forward(self.m, d)
 
+    def _open_target(self):
+        e, F = self.inner, self.F
+        open_t = e._open_qpos[e._act_qpos].copy()
+        for n in ("index", "middle", "ring", "pinky"):
+            open_t[F[n].actuators] = 0.0
+        return open_t
+
     def _script_targets(self, entry):
         """Per-actuator joint-target waypoints: open, pre, contact, closed."""
         e, m, F = self.inner, self.m, self.F
         sd = self.scratch
-        open_t = e._open_qpos[e._act_qpos].copy()
-        for n in ("index", "middle", "ring", "pinky"):
-            open_t[F[n].actuators] = 0.0
+        open_t = self._open_target()
+        if self.no_script:
+            return open_t, open_t, open_t, open_t
         if entry["q_thumb"] is None:
             return open_t, open_t, open_t, open_t
         q = {"thumb": np.array(entry["q_thumb"]), "index": np.array(entry["q_index"])}
@@ -381,12 +394,17 @@ class StageAEnv(gym.Env):
         lifted = self.t > LOWER_START and self.obj_bottom() >= self.table_top() + H_LIFT
         r_ratio = c["tipF"][20.0].sum() / (self.mass * 9.81 / self.mu)
         band = max(0.0, 1.3 - r_ratio) + max(0.0, r_ratio - 3.0) if self.t >= LOWER_START else 0.0
+        if "band_lo" in w:      # D21: asymmetric band, each side capped at 5 units as in D16
+            on = float(self.t >= LOWER_START)
+            band_term = on * (w["band_lo"] * min(max(0.0, 1.3 - r_ratio), 5.0) + w["band_hi"] * min(max(0.0, r_ratio - 3.0), 5.0))
+        else:
+            band_term = w["force_band"] * min(band, 5.0)
         slip = float(c["slip"].max()) * 1000 * DT     # mm this step
         spin = float(np.linalg.norm(self.d.qvel[self.inner._obj_qvel + 3:self.inner._obj_qvel + 6]))
         T = (("hold", w["hold"] * float(pinch and lifted)),
              ("tip_contact", w["tip_contact"] * float(pinch)),
              ("nonprec", w["nonprec"] * float(c["nonprec"][20.0])),
-             ("force_band", w["force_band"] * min(band, 5.0)),
+             ("force_band", band_term),
              ("slip", w["slip"] * min(slip, 5.0) * float(self.t >= LOWER_START)),
              ("spin", w["spin"] * min(spin, 5.0) * float(self.t >= LOWER_START)),
              ("action_rate", w["action_rate"] * float(np.sum((a - self.prev_res) ** 2))))
@@ -478,6 +496,8 @@ class StageAEnv(gym.Env):
             out["rot_hold_deg"] = float(np.degrees(2 * np.arccos(np.clip(abs(qr[0]), 0, 1))))
             out["drift_hold_mm"] = float(1000 * np.linalg.norm(H[-1]["pos"] - H[0]["pos"]))
             out["total_force_max"] = float(max(s["total"] for s in H))
+            tot = np.array([s["total"] for s in H])
+            out["total_force_med"], out["total_force_p95"] = float(np.median(tot)), float(np.percentile(tot, 95))
         out["time_to_grasp"] = self.M["first_grasp"]
         out["time_to_lift"] = self.M["first_lift"]
         # failure phase (D10)

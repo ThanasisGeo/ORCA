@@ -34,7 +34,8 @@ def _init(args):
     _G["env"] = StageAEnv(library=args["library"], split=args["split"], stage=args["stage"],
                           residual_scale=args.get("scale", 0.15), script=args["script"],
                           lower_speed=args.get("lower_speed", 0.04), stageb=args.get("stageb"),
-                          use_mjb=args.get("mjb") or False)
+                          use_mjb=args.get("mjb") or False, no_script=args.get("no_script", False),
+                          reward=args.get("reward"))
     _G["policy"] = None
     if args.get("policy"):
         import torch
@@ -86,7 +87,7 @@ def summarize(rows, header):
         lines.append(f"D6 rules over episodes reaching the hold window ({len(H)}): rule1 lifted {sum(r['rule1_ok'] for r in H)}, "
                      f"rule2 >= 95% {sum(r['rule2_frac'] >= 0.95 for r in H)}, rule3 >= 95% {sum(r['rule3_frac'] >= 0.95 for r in H)}, "
                      f"rule4 {sum(r['rule4_ok'] for r in H)}")
-    keys = ["r_mean", "r_max", "total_force_max", "hold_slip_mm", "rot_hold_deg", "drift_hold_mm", "hold_wmax",
+    keys = ["r_mean", "r_max", "total_force_max", "total_force_med", "total_force_p95", "hold_slip_mm", "rot_hold_deg", "drift_hold_mm", "hold_wmax",
             "hold_ntips_mean", "longest_rule2_viol", "longest_rule3_viol", "time_to_grasp", "time_to_lift"]
     keys += [f"hold_fmax_{n}" for n in ("thumb", "index", "middle")] + [f"hold_fmean_{n}" for n in ("thumb", "index")]
     keys += [f"hold_nonprec_{c}" for c in ("palm", "thumb_base", "proximal", "tip_outside_X", "tip_dorsal")]
@@ -114,13 +115,16 @@ def main():
     ap.add_argument("--lower-speed", type=float, default=0.04, help="D3: 0.04 m/s (definition); 0.02 for the D3 check")
     ap.add_argument("--no-mjb", action="store_true", help="build the scene from XML in every worker (D2 amendment: "
                                                           ".mjb cache is the default)")
+    ap.add_argument("--no-script", action="store_true", help="D20: no script (open-pose target + s_j * a)")
+    ap.add_argument("--reward", default="{}", help="reward weights over D16 (only changes the logged rterm_* sums)")
     ap.add_argument("--workers", type=int, default=int(os.environ.get("ORCA_WORKERS", 6)))
     a = ap.parse_args()
     base, n = {"selection": (100_000, 200), "test": (900_000, 500)}[a.split]
     seeds = [base + i for i in range(a.n or n)]
     args = dict(library=a.library, split=a.split, stage=a.stage, script=json.loads(a.script), policy=a.policy,
                 vecnorm=a.vecnorm, scale=a.scale, lower_speed=a.lower_speed,
-                stageb=json.loads(a.stageb) if a.stageb else None)
+                stageb=json.loads(a.stageb) if a.stageb else None, no_script=a.no_script,
+                reward=json.loads(a.reward) or None)
     if not a.no_mjb:
         from scene_cache import ensure_mjb
         args["mjb"] = str(ensure_mjb())
@@ -133,7 +137,7 @@ def main():
         w.writeheader()
         w.writerows(rows)
     hdr = (f"Stage A eval '{a.tag}': split {a.split} ({len(seeds)} seeds from {base}), stage {a.stage}, library {a.library}, "
-           f"lowering {a.lower_speed * 100:g} cm/s, stage B preview {a.stageb}, script {json.dumps(a.script and json.loads(a.script))}, policy {a.policy or 'none (scripted only)'}, scene {Path(args['mjb']).name if args.get('mjb') else 'XML'}")
+           f"lowering {a.lower_speed * 100:g} cm/s, stage B preview {a.stageb}, script {json.dumps(a.script and json.loads(a.script))}, policy {a.policy or 'none (scripted only)'}, no_script {a.no_script}, reward {a.reward}, scene {Path(args['mjb']).name if args.get('mjb') else 'XML'}")
     txt = summarize(rows, hdr)
     (OUT / f"stageA_eval_{a.tag}.txt").write_text(txt + "\n")
     print(txt)

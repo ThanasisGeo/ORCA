@@ -830,6 +830,15 @@ and total force).
   percentile of the total contact force over the hold; the chosen checkpoint; the chosen checkpoint on the 500 test
   seeds with exact McNemar against D19 seed 0 (`final_s0_test`).
 - Stage B (D18) stays PROPOSED until these results answer the band question.
+- **D1 numbers (shown to Michalis before the start):** expected wall ≈ **1 h 25 min – 1 h 50 min** for all three
+  (training 6M at ≈ 1,330 PPO steps/s per job with three jobs (R15c) ≈ 75 min, plus 7 in-run evaluations of
+  ≈ 45 s each, then 6 selection evaluations (≈ 20–30 s each) and one test evaluation (≈ 1 min) per run; the upper
+  end allows for more thermal throttling). Memory: a training job peaks at 3.5 GB PSS, an evaluation job at
+  2.8 GB (measured 2026-12-06, .mjb), so three jobs ≤ ≈ 10.5 GB; with ≈ 17 GB available before the start, about
+  6.5 GB stays free (guard 4 GB). Fall-back worst case: one at a time, ≈ 55 min each.
+- Code: `precision/par3.sh` (pipelines, guards, thermal log, fall-back; smoke test and a forced-kill test passed
+  2026-12-06); `--no-script` and `--reward` in `train_a.py` / `eval_a.py`; default config still bit-identical to
+  D19 (102,400-step trace: 64/64 rows and final parameters identical to R14b).
 
 ## D18. Stage B: perturbations during the hold (PROPOSED, 2026-12-06; nothing run)
 

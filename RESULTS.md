@@ -1247,13 +1247,13 @@ checkpoint at the same step. Small sample (28 episodes, 3 training seeds): descr
 | When | Episodes | Part touching (6M) | Same seed at 1M |
 |---|---|---|---|
 | already before the lowering (steps 38–66, approach/closing) | 6 | thumb base, proximal, tip outside X | 3 of the 6 also touch early at 1M, then lose the contact |
-| during the lowering, 1.5–2.0 s (steps 151–202) | 7 | tip outside X, thumb base, tip dorsal | no contact |
-| in the hold window (steps 264–392) | 13 | thumb base 11, tip dorsal 2 | no contact |
+| during the lowering, 1.5–2.0 s (steps 151–202) | 9 | tip outside X 6, thumb base 2, tip dorsal 1 | 1 of 9 touches at 1M (step 215), still succeeds |
+| in the hold window (steps 264–392) | 11 | thumb base 9, tip dorsal 2 | no contact |
 | none; fails rule 2 only (thumb + tip lost at 3.0 s) | 2 | – | – |
 
 **Movement before the event, 6M vs 1M at the same step** (median [range]):
 
-| | Events in the lowering (n = 9 with a value) | | Events in the hold (n = 15) | |
+| | First contact from step 150 on at steps 150–202 (13; 9 with a value, 4 already touching at 150) | | Event at step ≥ 250 (15: 11 first contacts in the hold, 2 whose early contact had ended, 2 rule-2 only) | |
 |---|---|---|---|---|
 | | 6M | 1M | 6M | 1M |
 | cube translation, mm | 1.3 [0.0–3.1] | 1.4 [0.0–3.4] | 1.8 [0.5–9.3] | 3.4 [1.5–4.6] |
@@ -1275,7 +1275,7 @@ translation 6.4 vs 3.8 mm; rotation about the same (12 vs 13°).
   not from slip.
 - *Hypothesis (new, not tested):* with the lighter 6M grip (r ≈ 1.2 in the hold) the fingers slide over the cube and
   the thumb closes further, so its base reaches the cube; at 1M the higher squeeze keeps the pads in place. The
-  hold-window contacts are mostly the thumb base (11 of 13).
+  hold-window contacts are mostly the thumb base (9 of 11).
 
 ## R15. Speed without changing the config (2026-12-06; item 5, approved test, about 50 min; no training job running)
 

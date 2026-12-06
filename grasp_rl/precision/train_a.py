@@ -47,7 +47,7 @@ def _cpus(spec):
 
 
 def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", script=None, delay=0.0, mjb=False,
-         pin=None):
+         pin=None, no_script=False, reward=None):
     def _f():
         if pin:
             import os as _o
@@ -56,7 +56,8 @@ def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", s
         import sys as _s
         _s.path.insert(0, str(Path(__file__).resolve().parent) if "__file__" in globals() else _HERE)
         from stage_a import StageAEnv
-        return StageAEnv(library=library, split=split, stage=stage, residual_scale=scale, script=script, use_mjb=mjb)
+        return StageAEnv(library=library, split=split, stage=stage, residual_scale=scale, script=script, use_mjb=mjb,
+                         no_script=no_script, reward=reward)
     return _f
 
 
@@ -110,6 +111,9 @@ def main():
     ap.add_argument("--trace", type=int, default=0, help="determinism trace: train this many steps, no evals, "
                                                           "write per-update losses, returns and VecNormalize stats")
     ap.add_argument("--stagger", type=float, default=6.0, help="seconds between worker starts")
+    ap.add_argument("--no-script", action="store_true", help="D20: no script, open-pose target + s_j * a; no step-0 check")
+    ap.add_argument("--reward", default="{}", help='reward weights over D16, e.g. \'{"force_band": 0.0}\' (D22) or '
+                                                   '\'{"band_lo": -0.5, "band_hi": -0.02}\' (D21)')
     ap.add_argument("--init", help="continue from this model .zip (with its obsrms .npz next to it)")
     ap.add_argument("--throughput", action="store_true", help="only measure PPO steps/s for ~2 min")
     a = ap.parse_args()
@@ -123,6 +127,7 @@ def main():
         os.sched_setaffinity(0, _cpus(a.pin_main))
     torch.set_num_threads(a.torch_threads)
     script = json.loads(a.script)
+    reward = json.loads(a.reward) or None
     stages = a.curriculum.split(",") if a.curriculum else [a.stage]
     a.stage = stages[0]
     eval_stage = a.eval_stage or a.stage
@@ -145,7 +150,8 @@ def main():
     (run / "config.json").write_text(json.dumps(cfg, indent=1))
     if a.profile:
         os.environ["ORCA_PROFILE"] = "1"           # inherited by the workers
-    venv = VecCls([make("train", a.stage, a.scale, script=script, delay=a.stagger * i, mjb=mjb, pin=a.pin_workers)
+    venv = VecCls([make("train", a.stage, a.scale, script=script, delay=a.stagger * i, mjb=mjb, pin=a.pin_workers,
+                        no_script=a.no_script, reward=reward)
                    for i in range(a.workers)], start_method=a.start_method)
     prof = None
     if a.profile:
@@ -187,7 +193,7 @@ def main():
             model.policy.action_net.weight.zero_()
             model.policy.action_net.bias.zero_()
 
-    eval_env = make("selection", eval_stage, a.scale, script=script, mjb=mjb)()
+    eval_env = make("selection", eval_stage, a.scale, script=script, mjb=mjb, no_script=a.no_script, reward=reward)()
     log = dict(evals=[], stop=None, baseline=a.baseline, baseline_ci=a.baseline_ci, eval_stage=eval_stage,
                curriculum=stages, stage_changes=[])
     cur = dict(i=0)
@@ -306,7 +312,7 @@ def main():
 
     sel100 = [100_000 + i for i in range(100)]
     ev0 = do_eval(0, sel100)
-    if not a.init and not (a.baseline_ci[0] - 1e-9 <= ev0["success"] <= a.baseline_ci[1] + 1e-9):
+    if not a.init and not a.no_script and not (a.baseline_ci[0] - 1e-9 <= ev0["success"] <= a.baseline_ci[1] + 1e-9):
         log["stop"] = "FALLBACK 3A: step-0 policy does not reproduce the scripted baseline"
         (run / "log.json").write_text(json.dumps(log, indent=1))
         print(log["stop"])
