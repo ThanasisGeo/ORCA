@@ -1277,6 +1277,36 @@ translation 6.4 vs 3.8 mm; rotation about the same (12 vs 13°).
   the thumb closes further, so its base reaches the cube; at 1M the higher squeeze keeps the pads in place. The
   hold-window contacts are mostly the thumb base (9 of 11).
 
+### R13.5 What the script fails on, and how still the cube is held (2026-12-06; after Michalis watched both in the viewer)
+
+**Trigger:** in the viewer the script alone held the cube "perfectly", and the PPO looked worse. Data:
+`out/stageA_eval_V2_A2_test.csv` (script V2) and `out/stageA_eval_final_s<s>_test.csv` (chosen 1M checkpoints),
+500 A2 test seeds, no new simulation.
+
+**Why the script fails D6 (82 of 500):** 17 no pose (approach), 1 closure, 64 in the hold. Of the 64 hold failures,
+**60 hold the cube to the end** (rule 1 lifted: all; rule 4: all) and fail **only rule 3**: for ≥ 5% of the hold a
+non-fingertip part touches the cube, a fingertip contact outside the 20 mm zone (39) or the thumb base (22). The
+cube does not move. So the script *holds* (lifted, thumb + another tip, not dropped) about **478/500 = 95.6%**;
+the policy's D6 success is 481–482/500.
+
+**What the policy adds:** the same holding rate, with the contacts moved onto the fingertip pads (rule 3). It does
+not add holding.
+
+**Stillness of the cube in the hold** (median, episodes where both succeed, n = 418; script vs policy):
+
+| | script | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|---|
+| rotation over the hold, deg | 1.9 | 5.0 | 6.2 | 2.2 |
+| drift over the hold, mm | 0.32 | 1.40 | 2.25 | 0.96 |
+| slip, mm | 0.68 | 0.88 | 0.94 | 0.72 |
+| peak angular speed, rad/s | 0.03 | 0.11 | 0.17 | 0.03 |
+
+- **The policy holds the cube less still than the script** (2–7× the drift), which is what Michalis saw in the viewer.
+  D6 does not measure stillness, and D16 only penalises slip and spin weakly.
+- The +12.6 pp of D6 success (R13.2) is therefore a contact-location gain (rule 3, the precision-grasp
+  definition), not a holding gain. Whether that is the goal is a definition question for Michalis (D6 rule 3, X = 20 mm).
+- At X = 25 mm the script reaches 425/500; most of its rule-3 contacts are not just beyond the 20 mm line.
+
 ## R15. Speed without changing the config (2026-12-06; item 5, approved test, about 50 min; no training job running)
 
 **Code:** `train_a.py --bench/--profile/--trace/--pin-main/--pin-workers/--torch-threads`; `light_worker.py` profiling
