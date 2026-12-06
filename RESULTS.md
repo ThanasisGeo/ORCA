@@ -604,7 +604,7 @@ all 34 poses, D12 setting, contacts ≥ 0.05 N:
 
 ## R8. Index pad angle: coverage with a starting-angle limit, and pad rolling vs grip strength (2026-12-06)
 
-**Code:** ORCA commit **`COMMIT_R8`** (STEP 1 commit; see git log), `orca_sim` **`eee91be`** (local only, README).
+**Code:** ORCA commit **`3e5971c`**, `orca_sim` **`eee91be`** (local only, README).
 Scene and contact settings as R7: locked wrist, pad mesh, D12 (elliptic, condim 4,
 `impratio` 10, multi-CCD on), MuJoCo 4.0.1.
 
