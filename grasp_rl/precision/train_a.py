@@ -12,6 +12,10 @@
     at 5M: success more than 10 pp below the scripted baseline -> stop ("FALLBACK 3B")
     after 8M: no improvement of the best over 3 consecutive evaluations -> stop (plateau)
     3 evaluations in a row >= 90% -> stop (done)
+Stage A FINAL runs (D19, 2026-12-06): --fixed --curriculum A0,A1,A2 --eval-stage A2 --seed <s>
+    no stopping rules except the step-0 check; the curriculum stage advances by one when the 100-seed
+    evaluation (on --eval-stage seeds) reaches --advance (0.80), checked at every evaluation including step 0.
+    No in-process final evaluation: checkpoints are chosen afterwards on 200 selection seeds (eval_a.py).
 Outputs in runs_a/<run_name>/: log.json, eval_<steps>.json, model_<steps>.zip, obsrms_<steps>.npz, final files.
 """
 
@@ -77,6 +81,11 @@ def main():
     ap.add_argument("--baseline", type=float, required=True, help="scripted selection success (fraction)")
     ap.add_argument("--baseline-ci", type=float, nargs=2, required=True)
     ap.add_argument("--script", default="{}")
+    ap.add_argument("--seed", type=int, default=0, help="training seed (PPO init, env RNG)")
+    ap.add_argument("--fixed", action="store_true", help="fixed budget: only the step-0 check stops the run")
+    ap.add_argument("--curriculum", help="comma-separated stages, e.g. A0,A1,A2 (starts at the first)")
+    ap.add_argument("--advance", type=float, default=0.80, help="advance the curriculum at this eval success")
+    ap.add_argument("--eval-stage", help="object range of the evaluation seeds (default: --stage)")
     ap.add_argument("--init", help="continue from this model .zip (with its obsrms .npz next to it)")
     ap.add_argument("--throughput", action="store_true", help="only measure PPO steps/s for ~2 min")
     a = ap.parse_args()
@@ -88,6 +97,9 @@ def main():
 
     torch.set_num_threads(2)
     script = json.loads(a.script)
+    stages = a.curriculum.split(",") if a.curriculum else [a.stage]
+    a.stage = stages[0]
+    eval_stage = a.eval_stage or a.stage
     run = RUNS / a.name
     run.mkdir(parents=True, exist_ok=True)
     cfg = dict(vars(a), ppo=dict(n_steps=400, batch_size=2400, n_epochs=5, gamma=0.99, gae_lambda=0.95,
@@ -96,7 +108,7 @@ def main():
     (run / "config.json").write_text(json.dumps(cfg, indent=1))
 
     venv = SubprocVecEnv([make("train", a.stage, a.scale, script=script, delay=6.0 * i) for i in range(a.workers)])
-    venv.seed(0)
+    venv.seed(1000 * a.seed)       # worker i: 1000*seed + i, so the 3 runs never share an env RNG stream (D19)
     venv = VecMonitor(venv)
     vn = VecNormalize(venv, norm_obs=True, norm_reward=True, gamma=0.99, clip_obs=10.0)
     pk = dict(cfg["ppo"]["policy_kwargs"])
@@ -106,13 +118,15 @@ def main():
         z = np.load(a.init.replace("model_", "obsrms_").replace(".zip", ".npz"))
         vn.obs_rms.mean, vn.obs_rms.var = z["mean"], z["var"]
     else:
-        model = PPO("MlpPolicy", vn, seed=0, verbose=0, device="cpu", policy_kwargs=pk, **ppo_kw)
+        model = PPO("MlpPolicy", vn, seed=a.seed, verbose=0, device="cpu", policy_kwargs=pk, **ppo_kw)
         with torch.no_grad():                       # mean output layer = 0 -> the script at step 0
             model.policy.action_net.weight.zero_()
             model.policy.action_net.bias.zero_()
 
-    eval_env = make("selection", a.stage, a.scale, script=script)()
-    log = dict(evals=[], stop=None, baseline=a.baseline, baseline_ci=a.baseline_ci)
+    eval_env = make("selection", eval_stage, a.scale, script=script)()
+    log = dict(evals=[], stop=None, baseline=a.baseline, baseline_ci=a.baseline_ci, eval_stage=eval_stage,
+               curriculum=stages, stage_changes=[])
+    cur = dict(i=0)
 
     if a.throughput:
         t0 = time.time()
@@ -128,7 +142,12 @@ def main():
     def do_eval(steps, seeds):
         t = time.time()
         ev = evaluate(model, vn, eval_env, seeds)
-        ev.update(steps=steps, eval_s=time.time() - t, wall=time.strftime("%H:%M:%S"))
+        ev.update(steps=steps, eval_s=time.time() - t, wall=time.strftime("%H:%M:%S"), train_stage=stages[cur["i"]])
+        if a.curriculum and ev["success"] >= a.advance and cur["i"] < len(stages) - 1:
+            cur["i"] += 1
+            vn.set_attr("stage", stages[cur["i"]])
+            log["stage_changes"].append(dict(steps=steps, to=stages[cur["i"]]))
+            print(f"  curriculum: {stages[cur['i'] - 1]} -> {stages[cur['i']]} at {steps:,} steps", flush=True)
         log["evals"].append(ev)
         model.save(run / f"model_{steps}.zip")
         save_obs_rms(vn, run / f"obsrms_{steps}.npz")
@@ -164,6 +183,8 @@ def main():
             self.next += 1_000_000
             ev = do_eval(s, sel100)
             E = log["evals"]
+            if a.fixed:
+                return True
             if 5_000_000 <= s < 6_000_000 and ev["success"] < a.baseline - 0.10:
                 log["stop"] = f"FALLBACK 3B: at {s:,} steps success {ev['success']:.0%} < baseline - 10 pp"
                 return False
@@ -181,6 +202,11 @@ def main():
     model.learn(total_timesteps=a.steps, callback=Stopper(), reset_num_timesteps=True)
     log["train_s"] = time.time() - t0
     log["stop"] = log["stop"] or f"reached {a.steps:,} steps"
+    if a.fixed:
+        (run / "log.json").write_text(json.dumps(log, indent=1))
+        print("STOP:", log["stop"])
+        venv.close()
+        return
     # final: best checkpoint (by 100-seed success) on all 200 selection seeds
     best = max(log["evals"], key=lambda x: (x["success"], x["steps"]))
     from stable_baselines3 import PPO as _P

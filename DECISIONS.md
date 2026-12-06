@@ -40,12 +40,18 @@ palm-down; Stage C is palm-up (R5). How the palm-up cache is built is proposed i
   and the **A1 continuation** (step 4b, ≤ 10M steps), within the stated limits. Also the
   instruction to **commit after each step**. Decisions needed overnight follow the rules
   Michalis gave and are marked **PROVISIONAL (rule-based, Michalis to confirm)**.
+- *Approval 2026-12-06 (Michalis, morning review):* the D1 approval for the **Stage A final
+  runs (D19)**: 3 training seeds × 6M steps, 8 workers, run one after another. Overnight step
+  4d (Stage 1b re-evaluation with the locked wrist) is **dropped**.
 
 ## D2. Compute budget (DECIDED, 2026-12-05, Michalis)
 
 - At most 18 CPU threads (4 of 22 always left free) and 20 GB of RAM.
-- **12 training workers** is the standard: about 16 GB and 16 threads. Measured throughput
-  is in RESULTS.md R0.
+- ~~12 training workers is the standard~~ (power-grasp env, R0).
+- **Stage A standard: 8 workers** (DECIDED, 2026-12-06, Michalis; memory). Measured
+  (R10.1): one Stage A worker uses **1.3 GB steady and 2.15 GB at start-up**; the main
+  process and overhead about 1.4 GB. 8 workers ≈ 12 GB. Other programs on the lab PC hold
+  about 10 GB, so 10 workers were killed by the watchdog (5 GB free). Workers start 6 s apart.
 - Evaluation uses a separate, fixed set of environments (see D9).
 
 ## D3. How the object is lifted in Stage A (DECIDED, 2026-12-05, Michalis)
@@ -180,7 +186,14 @@ Move to the next stage when the selection-seed success rate is ≥ **80%**. The 
 margins in R2 (for example, the median pose holds ≥ 242 g at μ 0.5) are **static
 hypotheses** until Phase 2 measures the forces in simulation.
 
-**Cube placement (DECIDED, 2026-12-05, Michalis).** Evidence in RESULTS.md R4. The first
+**Cube placement, current (DECIDED, 2026-12-06, Michalis; D17):** centre **(0.1975, −0.0325) m
+± 5 mm** in x and y, yaw **45° ± 10°**, side 34–40 mm, hand raise +0 mm. `static_feasible` =
+a thumb–index pose exists at the **45° index starting-angle limit**. Coverage 93.5% (95% CI
+91.8–94.9%; 1,000 fresh placements; R8.3).
+- Placements without a pose (about 4–6%) **stay in** (DECIDED, 2026-12-06, Michalis).
+  Success is always reported **over all episodes and over static_feasible**.
+
+*History below.* **Cube placement (DECIDED, 2026-12-05, Michalis; superseded 2026-12-06).** Evidence in RESULTS.md R4. The first
 proposal (yaw 50° ± 15°) reached only **83.1%** coverage, below the 90% bar. Approved
 region:
 
@@ -199,7 +212,7 @@ region stays as approved. `static_feasible` comes from the R7.1 check.
   episodes**.
 - If the simulator settings chosen after Phase 2.1 change the collision geometry, the R4
   search is run again and the region is updated before the scripted baseline (Phase 2.2).
-- *PROVISIONAL (rule-based, 2026-12-06; Michalis to confirm), D17:* for Stage A the region is
+- *D17 (rule-based 2026-12-06, **confirmed by Michalis 2026-12-06**):* for Stage A the region is
   **shifted to centre (0.1975, −0.0325) ± 5 mm, yaw 45° ± 10°**, and `static_feasible` uses
   the **45° index starting-angle limit**: 93.5% coverage (R8.3). Hand-height variants
   (+5/+10 mm, table and cube lowered together) were allowed by amendment 8 but not used.
@@ -417,9 +430,11 @@ Then I propose (a) the starting-angle limit for the scripted grasp and for D8's
 
 Anything expected to run longer than 30 min is sent for approval first (D1).
 
-## D17. Stage A scripted pinch: pose selection, closing offset, region (PROVISIONAL, rule-based, 2026-12-06; Michalis to confirm)
+## D17. Stage A scripted pinch: pose selection, closing offset, region (DECIDED, 2026-12-06, Michalis)
 
-Decided overnight by the rules Michalis set (2026-12-06), not by judgement. Evidence: R8.
+Decided overnight by the rules Michalis set (2026-12-06), not by judgement; **confirmed as
+recorded by Michalis on 2026-12-06**: index limit 45°, fixed closing offset 0.075 rad, script
+V2, the shifted region, hand raise +0. Evidence: R8, R9.
 
 **Index starting-angle limit: 45°** (amendment 7, Michalis, 2026-12-06; replaces the first
 overnight rule, under which 40° (30.4%) and 45° (50.6%) both missed 90% coverage, R8.1).
@@ -465,14 +480,14 @@ r ≥ 1.3; object-scaled only if it lowers the median final pad angle by ≥ 5°
 
 **Pilot compute.** One Stage A worker measured 2.15 GB at start-up and 1.4 GB after. 12
 workers plus the main process exceed 20 GB, and 10 workers left only 5 GB free (killed by the
-watchdog), so the pilot uses **8 workers** (D2 memory limit over D2's 12-worker standard),
-started 6 s apart.
+watchdog), so the pilot uses **8 workers**, started 6 s apart. *Now the Stage A standard (D2, 2026-12-06).*
 
 ## D16. Phase 3 pilot: residual PPO on Stage A (PROPOSED-PILOT, 2026-12-06; exploratory, not a reported result)
 
 *Ran 2026-12-06 (approved for tonight, D1): stopped early at 3M steps (≥ 90% three times);
 192/200 = 96.0% on selection seeds (R10.2). A1 continuation (step 4b) stopped at 2M; 96.0%
-on A1 selection seeds (R10.3). The config stays PROPOSED-PILOT until Michalis reviews it.*
+on A1 selection seeds (R10.3).* *2026-12-06 (Michalis): the reward and PPO settings are used
+**unchanged** for the Stage A final runs (D19); the stopping rules below were for the pilot only.*
 
 Written before the run, per the overnight plan (Michalis, 2026-12-06). Code:
 `precision/stage_a.py` (env, reward, D6/D10 metrics), `precision/train_a.py` (training and
@@ -511,6 +526,38 @@ workers. A worker settles at 1.3 GB (2.16 GB at start-up); main process and over
 A 10-worker start was killed by the memory watchdog at 61 s (5 GB free: other programs on
 the PC hold about 10 GB). **The pilot uses 8 workers** (about 12 GB). Expected about 3,500
 steps/s, so 20M steps ≈ 1.6 h of training plus about 15 min of evaluations.
+
+## D19. Stage A final runs (DECIDED, 2026-12-06, Michalis; D1 approval)
+
+Written before the runs. Code: `precision/train_a.py --fixed --curriculum A0,A1,A2 --eval-stage
+A2`, `precision/eval_a.py`, pipeline `final_a.sh`, report `precision/final_a_report.py`.
+
+| Item | Value |
+|---|---|
+| Env, reward, PPO | D16, unchanged (residual ±0.15 rad, zero-initialised mean layer, MLP 256-256, n_steps 400, batch 2,400, 5 epochs, lr 3e-4) |
+| Script | V2 (D17), offset 0.075, 45° limit, current D8 region |
+| Curriculum | D8: A0 → A1 → A2. Training starts on A0 and moves **one stage** when the 100-seed evaluation (A2 seeds, below) reaches **≥ 80%**; checked at every evaluation, including step 0 |
+| Training seeds | 0, 1, 2, one after another. PPO seed = s; env RNG of worker i = 1000·s + i (so the three runs never share a stream; with D9's "s + worker" and 8 workers they would overlap) |
+| Workers | 8 (D2) |
+| Budget | **6M steps each, fixed**: no early stopping on success |
+| Evaluation during training | every 1M steps (and at 0), deterministic, **100 A2 selection seeds** (100000–100099) |
+| Checkpoint choice | after training, each checkpoint 1M…6M on the **200 A2 selection seeds**; highest D6 headline success wins (ties: the later checkpoint). Step 0 (= the script) is not a candidate |
+| Report | the chosen checkpoint of each seed on the **500 A2 test seeds, once**. Wilson CIs, all D10 metrics, per seed and pooled (1,500 episodes; pooled CI treats them as independent although the test placements repeat across seeds); success over all and over static_feasible; **paired exact McNemar vs script V2** on the same A2 test seeds (418/500 = 83.6%, R13) |
+
+**Stop and report** if:
+- a seed's **step-0 check** fails: the step-0 success (100 A2 selection seeds) must lie inside the
+  script V2 A2 selection CI, **77.7–88.0%** (167/200 = 83.5%, R13). The pipeline stops and does
+  not start the next seed;
+- the runs' memory goes **over 20 GB**: the summed PSS of the job's processes, sampled every
+  5 s. The MemAvailable < 6 GB watchdog also stays on.
+
+The curriculum is read as one stage per evaluation: the A2 script already scores ≥ 80%, so A0 → A1
+is expected at step 0 and A1 → A2 at 1M (A2 is the hardest range, so ≥ 80% on A2 seeds implies the
+D8 bar is met for the current stage).
+
+**Expected runtime** (from the pilot, R10.2: about 2,200 steps/s with 8 workers, evaluations
+included; start-up about 1 min): training ≈ 46–50 min per seed; checkpoint choice (6 × 200
+episodes) and test (500) ≈ 4 min. **≈ 55 min per seed, ≈ 2.8 h for the three.**
 
 ## D14. Stage C palm-up grasp cache (PROPOSED, 2026-12-05, Michalis)
 
