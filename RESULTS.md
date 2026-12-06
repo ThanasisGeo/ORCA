@@ -896,7 +896,7 @@ fail in every condition.
 
 ### R10.3 A1 continuation `pilot_A1_from3M` (PILOT, overnight step 4b)
 
-**Code:** ORCA commit **`COMMIT_R10_3`**. From `pilot_A0_s0/model_3000000` (and its
+**Code:** ORCA commit **`54a5c54`**. From `pilot_A0_s0/model_3000000` (and its
 observation statistics); object range **A1** (20–150 g, μ 0.6–1.2); same D16 config, 8
 workers; at most 10M steps; same evaluation and stopping rules, on A1 selection seeds
 (steps counted from the start of the continuation). Scripted V2 on A1, 200 selection seeds:
