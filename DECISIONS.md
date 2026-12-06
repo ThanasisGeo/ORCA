@@ -694,6 +694,10 @@ and restart **that seed once, from scratch** (the killed run folder is kept as
 twice**. Nothing else runs while a seed is training. (`final_a_retry.sh`; seed 0 had already started
 under `final_a.sh`, so a supervisor applies the rule to it.)
 
+*Seed 2 (Michalis, 2026-12-06, after the pipeline stopped at 14:56, R13.1):* memory freed (about 20 GB
+available); **seed 2 run once more** with the D19 settings and guards unchanged (6 GB free-memory guard). If it is
+killed again: stop, and report Stage A with **two seeds plus the gap** to D9's three.
+
 The curriculum is read as one stage per evaluation: the A2 script already scores ≥ 80%, so A0 → A1
 is expected at step 0 and A1 → A2 at 1M (A2 is the hardest range, so ≥ 80% on A2 seeds implies the
 D8 bar is met for the current stage).
