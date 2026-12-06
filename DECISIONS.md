@@ -470,6 +470,10 @@ started 6 s apart.
 
 ## D16. Phase 3 pilot: residual PPO on Stage A (PROPOSED-PILOT, 2026-12-06; exploratory, not a reported result)
 
+*Ran 2026-12-06 (approved for tonight, D1): stopped early at 3M steps (≥ 90% three times);
+192/200 = 96.0% on selection seeds (R10.2). A1 continuation (step 4b) stopped at 2M; 96.0%
+on A1 selection seeds (R10.3). The config stays PROPOSED-PILOT until Michalis reviews it.*
+
 Written before the run, per the overnight plan (Michalis, 2026-12-06). Code:
 `precision/stage_a.py` (env, reward, D6/D10 metrics), `precision/train_a.py` (training and
 stopping rules).
