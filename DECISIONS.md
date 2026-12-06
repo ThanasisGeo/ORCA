@@ -284,7 +284,8 @@ direction is the one with the ≥ 90° range. Middle, ring and pinky start strai
    0.3 N·m cap; the kp 2 servo reaches the cap only with a large target error, so the cap is the
    bound). Compare the torque it gives, F_t·d, with the **torsional resistance of the pinch,
    2·μ_torsion·N** (MuJoCo condim 4: each contact resists a twist up to μ_torsion·N, μ_torsion in
-   metres; the pair's coefficient is the larger of the two geoms'), for the grip forces we use:
+   metres; the object geom has **priority 1** (D12), so the **object's** friction values are used,
+   not the max of the two geoms'), for the grip forces we use:
    N per pad from R9 (script, r ≈ 8) and R10 (policy, r ≈ 2.2–2.5), and from the eased offsets
    (N ≈ (1.4 N + 61 N/rad × offset)/2, R8.2 fit). Reported as the margin F_t·d / (2·μ_torsion·N)
    at the three μ_torsion values below.
@@ -293,8 +294,12 @@ direction is the one with the ≥ 90° range. Middle, ring and pinky start strai
 
 **Torsional friction sensitivity (added 2026-12-06, Michalis).** The cube's torsional coefficient
 **0.005** is MuJoCo's default, not a measurement. Stage C results (the pilot and any reported run)
-are given at **μ_torsion ∈ {0.002, 0.005, 0.01}**: training at 0.005 unless decided otherwise;
-evaluation at all three, on the same seeds (paired). Prep check 4 is also reported at all three.
+are given at **μ_torsion ∈ {0.002, 0.005, 0.01}**, set on the **object geom** (`geom_friction[obj,
+1]`; with priority 1 that is the value every hand–object contact uses). The **pilot trains at
+0.005** (Michalis, 2026-12-06); evaluation at all three, on the same seeds (paired). Prep check 4
+is also reported at all three.
+- *Possible next step (not decided):* if the three-value evaluation shows strong sensitivity,
+  **randomise μ_torsion per episode in [0.002, 0.01]** during training.
 
 ## D8. Stage A object range, curriculum and placement (DECIDED, 2026-12-05, Michalis)
 
