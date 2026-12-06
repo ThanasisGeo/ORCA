@@ -702,6 +702,44 @@ D8 bar is met for the current stage).
 included; start-up about 1 min): training ≈ 46–50 min per seed; checkpoint choice (6 × 200
 episodes) and test (500) ≈ 4 min. **≈ 55 min per seed, ≈ 2.8 h for the three.**
 
+## D20. Stage A ablation: PPO from scratch, no script (PROPOSED, 2026-12-06; asked for by Michalis; runs after the three D19 seeds)
+
+**Question:** what does the scripted pinch buy? Same task, reward, PPO and budget as D19, with the
+script removed.
+
+**What changes (an action-space change, so it needs approval under D1):**
+- **Script:** none. The scripted target is held at the **open pose** for the whole episode (no pre-pose,
+  contact or closing waypoints, and no pose from the library). The observation keeps D11's 111-d layout;
+  its "scripted target" entries are then constant.
+- **Action:** 16-d, a ∈ [−1, 1]. Joint target = clip(open pose + s_j·a_j, ctrlrange), with
+  **s_j = the larger of (open − lower limit, upper limit − open) for actuator j**, so the full joint
+  range is reachable and a = 0 is the open hand. It is the same code path as the residual with a
+  per-joint scale instead of 0.15 rad.
+- The mean output layer is still initialised to zero (the policy starts at the open hand); log-std
+  init −1 as in D16, which here means exploration over about 37% of each joint's range.
+
+**Unchanged:** D16 reward (all terms), D3 lowering, D6 success, D8 region and curriculum (A0 → A1 →
+A2 at ≥ 80% on the 100-seed A2 evaluation, which a from-scratch policy may never reach, so it may stay
+on A0), 8 workers, **6M steps fixed**, evaluation every 1M on 100 A2 selection seeds, checkpoint
+chosen on 200 A2 selection seeds, the chosen checkpoint once on the **500 A2 test seeds**.
+`static_feasible` is still reported (from the library, although the policy does not use it).
+
+**Seeds:** **one training seed (0)**. It is an ablation, not a final config, so D9's three seeds are
+not applied; if it reaches a non-trivial success (say > 20%), seeds 1 and 2 would be proposed.
+
+**Report:** success over all and over static_feasible (Wilson CIs), D10 metrics, failure phases, and
+paired exact McNemar against the D19 seed-0 checkpoint and against script V2 on the same test seeds.
+Also the learning curve (100-seed evaluations).
+
+**No step-0 check** (the open hand cannot succeed). Memory guards and the retry rule as in D19.
+
+**Expected runtime:** as one D19 seed, **≈ 55 min** (episodes may end earlier on a drop; that does
+not change steps/s much). *Hypothesis:* near 0% success at 6M steps (a precision pinch from an open
+hand, with the −1 non-precision penalty, is a hard exploration problem at this budget).
+
+**Code:** after seed 2 finishes, a `--no-script` option in `stage_a.py` / `train_a.py` / `eval_a.py`
+(default off). Nothing is edited while the D19 seeds run, because they import these files.
+
 ## D18. Stage B: perturbations during the hold (PROPOSED, 2026-12-06; nothing run)
 
 Motivation: R11 (preview, A0, pilot checkpoint). **Re-expressed in units of the object's weight**
