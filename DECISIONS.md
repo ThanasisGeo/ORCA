@@ -62,6 +62,24 @@ palm-down; Stage C is palm-up (R5). How the palm-up cache is built is proposed i
   Check for each change: the same seed gives an identical episode (same D10 metrics) before and after. Then the
   maximum worker count within D2 and the measured steps/s. *Note:* a different worker count changes PPO's rollout
   size (n_steps × workers), so it is a config change for future runs, not for D19.
+- **Amendment (DECIDED, 2026-12-06, Michalis): light workers + the `.mjb` scene cache are the default for all
+  future runs** (evidence R14: 1,263 → 244 MB PSS per worker, start-up peak 2,121 → 450 MB, identical episodes).
+  Conditions:
+  a. *Cache safety:* the key is a content hash (no timestamps) of the scene XML and every included file
+     (recursively), every mesh/texture/hfield/skin the spec references, the pad meshes the variant adds, the
+     `scene_variants.py` source, the variant arguments (side, wrist, tip_collision and any future field, e.g. a
+     palm-up mount) and the MuJoCo version. Any change gives a new key, so the cache is rebuilt automatically. Every
+     rebuild is checked field by field against a fresh XML compile; on any difference the file is deleted and the
+     run does not start. Each run's `config.json` logs the `.mjb` path and key (`precision/scene_cache.py`).
+  b. Flags switch both off for debugging: `--no-light-workers`, `--no-mjb` (train_a.py); `--no-mjb` (eval_a.py,
+     view_a.py).
+  c. Default start method: **forkserver**.
+  d. Training-level check (R14b): same seed, 8 workers, 102,400 steps, old vs new and new twice: **bit-identical**.
+- **Worker count stays 8 with the D19 config for everything** (Michalis, 2026-12-06). Not 16 and not 16 with
+  n_steps 200: shorter segments per worker change the data mix, so that is a different config.
+- *Being measured:* whether two 8-worker jobs at once give clearly more total throughput (it would change the
+  "nothing runs alongside a heavy job" rule; proposal only, not used before approval). Tests and sweeps still never
+  run alongside a training job.
 - Evaluation uses a separate, fixed set of environments (see D9).
 
 ## D3. How the object is lifted in Stage A (DECIDED, 2026-12-05, Michalis)

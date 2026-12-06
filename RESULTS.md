@@ -1159,3 +1159,21 @@ PSS of main + workers; workers 1 s apart):
   under the same 16-worker test.
 - **A different worker count changes PPO's rollout size** (n_steps 400 × workers). 16 workers is a config change for
   future runs (D2), not for D19. Keeping the 3,200-sample rollout with 16 workers would need n_steps 200.
+
+### R14b. Training-level check: old vs new setup (2026-12-06; D2 amendment, condition d)
+
+**Code:** `train_a.py --trace 102400` (per PPO update: SB3's `train/*` values, the mean of the last 100 episode
+returns, the rollout reward sum, and the VecNormalize observation mean/var (hashes), count and return mean/var;
+final policy-parameter hash). Config D19 (8 workers, seed 0, torch 2 threads, A2, script V2), 32 updates.
+**Cache:** key `92afda01bc597b07bd29` (46 input files, 55 MB; 515 fields verified on rebuild).
+
+| Run | Setup | Peak job PSS | Trace rows (64) vs old | Final parameters |
+|---|---|---|---|---|
+| old | SB3 workers, XML (`--no-light-workers --no-mjb`) | 11.4 GB | (reference) | `4516639894591227` |
+| newA | light workers + .mjb (default) | 3.6 GB | **all identical** | `4516639894591227` |
+| newB | same as newA, again | 3.6 GB | **all identical** (also to newA) | `4516639894591227` |
+
+- **Losses, returns and VecNormalize statistics are bit-identical**, old vs new, and new vs new. Training is
+  reproducible from run to run with the same seed on this PC (CPU, torch 2 threads).
+- Also checked: the reward-term logging added to `stage_a.py` (per-episode sums `rterm_*` in the episode metrics)
+  leaves episodes bit-identical: same per-step observation and reward hashes on 10 seeds, script and seed-0 policy.

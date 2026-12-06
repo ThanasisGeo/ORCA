@@ -383,22 +383,31 @@ class StageAEnv(gym.Env):
         band = max(0.0, 1.3 - r_ratio) + max(0.0, r_ratio - 3.0) if self.t >= LOWER_START else 0.0
         slip = float(c["slip"].max()) * 1000 * DT     # mm this step
         spin = float(np.linalg.norm(self.d.qvel[self.inner._obj_qvel + 3:self.inner._obj_qvel + 6]))
-        rew = (w["hold"] * float(pinch and lifted)
-               + w["tip_contact"] * float(pinch)
-               + w["nonprec"] * float(c["nonprec"][20.0])
-               + w["force_band"] * min(band, 5.0)
-               + w["slip"] * min(slip, 5.0) * float(self.t >= LOWER_START)
-               + w["spin"] * min(spin, 5.0) * float(self.t >= LOWER_START)
-               + w["action_rate"] * float(np.sum((a - self.prev_res) ** 2)))
+        T = (("hold", w["hold"] * float(pinch and lifted)),
+             ("tip_contact", w["tip_contact"] * float(pinch)),
+             ("nonprec", w["nonprec"] * float(c["nonprec"][20.0])),
+             ("force_band", w["force_band"] * min(band, 5.0)),
+             ("slip", w["slip"] * min(slip, 5.0) * float(self.t >= LOWER_START)),
+             ("spin", w["spin"] * min(spin, 5.0) * float(self.t >= LOWER_START)),
+             ("action_rate", w["action_rate"] * float(np.sum((a - self.prev_res) ** 2))))
+        rew = T[0][1]
+        for _, v in T[1:]:                             # same left-to-right sum as before (bit-identical)
+            rew = rew + v
+        T = dict(T)
         if terminated:
             rew += w["drop"]
+            T["drop"] = w["drop"]
         if truncated and not terminated:
-            rew += w["success"] * float(self._success_now())
+            T["success"] = w["success"] * float(self._success_now())
+            rew += T["success"]
+        for k, v in T.items():                         # per-episode sums of each reward term (logged, D10 extra)
+            self.rterms[k] = self.rterms.get(k, 0.0) + float(v)
         return float(rew)
 
     # ------------------------------------------------------------------ D6 / D10 metrics
     def _metrics_init(self):
         self.M = dict(steps=[], first_grasp=None, first_lift=None)
+        self.rterms = {}
 
     def _metrics_step(self, c, a):
         t = self.t - 1                                 # index of the step just taken
@@ -422,7 +431,7 @@ class StageAEnv(gym.Env):
     def _metrics_final(self, terminated, quick=False):
         S = self.M["steps"]
         H = [s for s in S if s["t"] >= self.hold0]
-        out: dict[str, Any] = {}
+        out: dict[str, Any] = {f"rterm_{k}": v for k, v in getattr(self, "rterms", {}).items()}
         mg_mu = self.mass * 9.81 / self.mu
         complete = len(H) == self.ep_steps - self.hold0 and not terminated
         for x in XS:

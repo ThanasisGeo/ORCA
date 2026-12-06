@@ -86,9 +86,14 @@ def main():
     ap.add_argument("--curriculum", help="comma-separated stages, e.g. A0,A1,A2 (starts at the first)")
     ap.add_argument("--advance", type=float, default=0.80, help="advance the curriculum at this eval success")
     ap.add_argument("--eval-stage", help="object range of the evaluation seeds (default: --stage)")
-    ap.add_argument("--light", action="store_true",
-                    help="D2 memory work: light workers (no torch/SB3) + the .mjb scene cache; identical episodes")
+    # D2 amendment (DECIDED 2026-12-06): light workers + the .mjb scene cache are the default; flags switch them off
+    ap.add_argument("--no-light-workers", action="store_true", help="SB3's SubprocVecEnv worker (imports torch)")
+    ap.add_argument("--no-mjb", action="store_true", help="build the scene from XML in every process")
     ap.add_argument("--start-method", default="forkserver")
+    ap.add_argument("--torch-threads", type=int, default=2, help="torch threads in the main process")
+    ap.add_argument("--bench", type=float, default=0, help="throughput bench: train for this many seconds, no evals")
+    ap.add_argument("--trace", type=int, default=0, help="determinism trace: train this many steps, no evals, "
+                                                          "write per-update losses, returns and VecNormalize stats")
     ap.add_argument("--stagger", type=float, default=6.0, help="seconds between worker starts")
     ap.add_argument("--init", help="continue from this model .zip (with its obsrms .npz next to it)")
     ap.add_argument("--throughput", action="store_true", help="only measure PPO steps/s for ~2 min")
@@ -99,7 +104,7 @@ def main():
     from stable_baselines3.common.callbacks import BaseCallback
     from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
 
-    torch.set_num_threads(2)
+    torch.set_num_threads(a.torch_threads)
     script = json.loads(a.script)
     stages = a.curriculum.split(",") if a.curriculum else [a.stage]
     a.stage = stages[0]
@@ -109,14 +114,18 @@ def main():
     cfg = dict(vars(a), ppo=dict(n_steps=400, batch_size=2400, n_epochs=5, gamma=0.99, gae_lambda=0.95,
                                  clip_range=0.2, ent_coef=0.0, learning_rate=a.lr,
                                  policy_kwargs=dict(net_arch=[256, 256], log_std_init=-1.0)))
-    (run / "config.json").write_text(json.dumps(cfg, indent=1))
 
-    if a.light:
-        from light_vec import LightSubprocVecEnv as VecCls
-        from scene_cache import ensure_mjb
-        mjb = str(ensure_mjb())
+    if a.no_light_workers:
+        VecCls = SubprocVecEnv
     else:
-        VecCls, mjb = SubprocVecEnv, False
+        from light_vec import LightSubprocVecEnv as VecCls
+    mjb = False
+    if not a.no_mjb:
+        from scene_cache import ensure_mjb, key_of
+        mjb = str(ensure_mjb())
+    cfg.update(light_workers=not a.no_light_workers, mjb=mjb or None, mjb_key=key_of(mjb) if mjb else None,
+               torch_threads=a.torch_threads, start_method=a.start_method)
+    (run / "config.json").write_text(json.dumps(cfg, indent=1))
     venv = VecCls([make("train", a.stage, a.scale, script=script, delay=a.stagger * i, mjb=mjb)
                    for i in range(a.workers)], start_method=a.start_method)
     venv.seed(1000 * a.seed)       # worker i: 1000*seed + i, so the 3 runs never share an env RNG stream (D19)
@@ -138,6 +147,65 @@ def main():
     log = dict(evals=[], stop=None, baseline=a.baseline, baseline_ci=a.baseline_ci, eval_stage=eval_stage,
                curriculum=stages, stage_changes=[])
     cur = dict(i=0)
+
+    if a.trace:
+        import hashlib
+
+        def h(x):
+            return hashlib.sha256(np.ascontiguousarray(x).tobytes()).hexdigest()[:16]
+
+        rows = []
+
+        class Trace(BaseCallback):
+            def _rec(self, tag):
+                ep = [e["r"] for e in list(self.model.ep_info_buffer)]
+                rows.append(dict(tag=tag, steps=int(self.num_timesteps),
+                                 train={k: float(v) for k, v in self.model.logger.name_to_value.items()
+                                        if k.startswith("train/")},
+                                 ep_ret_mean=float(np.mean(ep)) if ep else None, n_ep=len(ep),
+                                 buf_reward_sum=float(self.model.rollout_buffer.rewards.sum()),
+                                 obs_mean=h(vn.obs_rms.mean), obs_var=h(vn.obs_rms.var), obs_count=float(vn.obs_rms.count),
+                                 ret_mean=float(vn.ret_rms.mean), ret_var=float(vn.ret_rms.var)))
+
+            def _on_rollout_end(self):
+                self._rec("rollout_end")
+
+            def _on_rollout_start(self):
+                if self.num_timesteps:
+                    self._rec("after_update")
+
+            def _on_step(self):
+                return True
+
+        cb = Trace()
+        t0 = time.time()
+        model.learn(total_timesteps=a.trace, callback=cb, reset_num_timesteps=True)
+        cb._rec("end")
+        params = h(np.concatenate([p.detach().numpy().ravel() for p in model.policy.parameters()]))
+        out = dict(rows=rows, final_params=params, wall=time.time() - t0, steps=int(model.num_timesteps), config=cfg)
+        (run / "trace.json").write_text(json.dumps(out, indent=1))
+        print(json.dumps(dict(trace_rows=len(rows), final_params=params, wall=out["wall"])), flush=True)
+        venv.close()
+        return
+
+    if a.bench:
+        rollout = 400 * a.workers
+        t_start = time.time()
+        model.learn(total_timesteps=rollout * 2, reset_num_timesteps=False)       # warm-up
+        t0, s0 = time.time(), model.num_timesteps
+        marks = []
+        while time.time() - t0 < a.bench:
+            model.learn(total_timesteps=rollout * 5, reset_num_timesteps=False)
+            marks.append((time.time(), model.num_timesteps))
+            print(json.dumps(dict(t=time.strftime("%H:%M:%S"), steps=model.num_timesteps - s0,
+                                  sps=(model.num_timesteps - s0) / (time.time() - t0))), flush=True)
+        res = dict(workers=a.workers, torch_threads=a.torch_threads, bench_s=time.time() - t0,
+                   steps=model.num_timesteps - s0, sps=(model.num_timesteps - s0) / (time.time() - t0),
+                   t_start=t_start, t0=t0, t_end=time.time(), marks=marks)
+        (run / "bench.json").write_text(json.dumps(res, indent=1))
+        print("BENCH " + json.dumps({k: v for k, v in res.items() if k != "marks"}), flush=True)
+        venv.close()
+        return
 
     if a.throughput:
         t0 = time.time()

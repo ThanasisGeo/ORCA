@@ -30,13 +30,18 @@ def main():
     ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument("--script", default='{"backoff": 0.15}')
     ap.add_argument("--stageb", default=None, help='e.g. \'{"push": 1.0}\'')
+    ap.add_argument("--no-mjb", action="store_true", help="build the scene from XML (1.8 GB instead of ~0.3 GB)")
     a = ap.parse_args()
 
     import mujoco.viewer
     from stage_a import DT, StageAEnv
 
+    mjb = False
+    if not a.no_mjb:
+        from scene_cache import ensure_mjb
+        mjb = str(ensure_mjb())
     env = StageAEnv(split=a.split, stage=a.stage, script=json.loads(a.script),
-                    stageb=json.loads(a.stageb) if a.stageb else None)
+                    stageb=json.loads(a.stageb) if a.stageb else None, use_mjb=mjb)
     pol = None
     if a.policy:
         import torch
