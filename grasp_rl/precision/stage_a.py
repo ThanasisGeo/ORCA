@@ -411,7 +411,7 @@ class StageAEnv(gym.Env):
         spin = float(np.linalg.norm(self.d.qvel[self.inner._obj_qvel + 3:self.inner._obj_qvel + 6]))
         T = (("hold", w["hold"] * float(pinch and lifted)),
              ("tip_contact", w["tip_contact"] * float(pinch)),
-             ("nonprec", w["nonprec"] * float(c["nonprec"][20.0])),
+             ("nonprec", w["nonprec"] * float(c["np_seg"] if self.rule3 == "segment" else c["nonprec"][20.0])),   # D16 amendment
              ("force_band", band_term),
              ("slip", w["slip"] * min(slip, 5.0) * float(self.t >= LOWER_START)),
              ("spin", w["spin"] * min(spin, 5.0) * float(self.t >= LOWER_START)),

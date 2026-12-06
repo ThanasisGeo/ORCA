@@ -1307,6 +1307,41 @@ not add holding.
   definition), not a holding gain. Whether that is the goal is a definition question for Michalis (D6 rule 3, X = 20 mm).
 - At X = 25 mm the script reaches 425/500; most of its rule-3 contacts are not just beyond the 20 mm line.
 
+### R13.6 Stage A re-scored under the amended D6 rule 3 (fingertip segment) (2026-12-06)
+
+**Code:** `precision/rescore_r3a.sh`, `precision/r3a_report.py` → `out/stageA_r3A_report.txt`, CSVs
+`out/stageA_eval_*_r3A.csv`. Same D19 checkpoints and seeds; episodes are deterministic, only rule 3 differs.
+Rule 3 now fails only on contact by the palm, thumb base or a proximal/middle link (D6 amendment).
+
+| | old rule 3 (pad within 20 mm) | **amended rule 3** |
+|---|---|---|
+| script V2, 500 test seeds | 418 = 83.6% (80.1–86.6) | **456 = 91.2%** (88.4–93.4) |
+| script V2, over static_feasible | – | 446/471 = 94.7% |
+| policy seed 0 / 1 / 2, test (chosen: 1M in all, unchanged) | 481 / 482 / 481 | **481 / 482 / 481** |
+| policy pooled, test | 1444/1500 = 96.3% | **1444/1500 = 96.3%** (95.2–97.1) |
+| only script / only policy (s0, s1, s2) | 0/63, 0/64, 0/63 | **0/25, 1/27, 0/25**; exact McNemar p = 6e-8, 2e-7, 6e-8 |
+
+Selection success (200 seeds), new rule [old rule]:
+
+| seed | 1M | 2M | 3M | 4M | 5M | 6M |
+|---|---|---|---|---|---|---|
+| 0 | 191 [191] | 190 [190] | 187 [187] | 190 [187] | 188 [184] | 186 [183] |
+| 1 | 191 [191] | 182 [182] | 183 [183] | 183 [176] | 179 [178] | 182 [181] |
+| 2 | 192 [192] | 190 [190] | 189 [187] | 188 [184] | 188 [188] | 187 [184] |
+
+- The policy's own results do not change (it already kept contacts on the pads). The script gains 38 episodes.
+- **The policy still beats the script, by about 5 points (96.3% vs 91.2%)**, and wins 25–27 paired episodes against
+  0–1. Of the script's 44 remaining failures, 17 have no pose and 26 fail in the hold; **22 of those 26 still hold the
+  cube but touch it with the thumb base** (≥ 5% of the hold). The policy's gain is now: keeping the thumb base off the
+  cube.
+- **The decline after 1M remains but is smaller:** 1M → 6M is −5, −9, −5 episodes (old rule: −8, −10, −8). 1M is still
+  the chosen checkpoint in every seed.
+- R13.5 still holds: the policy holds the cube less still than the script (rotation 2.2–6.2° vs 1.9°).
+
+**D16 `nonprec` term now follows the amended rule** (Michalis, 2026-12-06): checked step by step on three selection
+seeds (thumb base: still −1 per step; fingertip beyond 20 mm: no longer penalised, −357 → 0 on seed 100002).
+`rule3="x20"` still reproduces D19 bit-identically (102,400-step trace, 64/64 rows, final parameters).
+
 ## R15. Speed without changing the config (2026-12-06; item 5, approved test, about 50 min; no training job running)
 
 **Code:** `train_a.py --bench/--profile/--trace/--pin-main/--pin-workers/--torch-threads`; `light_worker.py` profiling

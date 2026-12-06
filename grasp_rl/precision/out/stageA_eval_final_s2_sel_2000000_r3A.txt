@@ -1,0 +1,39 @@
+Stage A eval 'final_s2_sel_2000000_r3A': split selection (200 seeds from 100000), stage A2, library library_stageA.json, lowering 4 cm/s, stage B preview None, script {"backoff": 0.15}, policy runs_a/final_A_s2/model_2000000.zip, no_script False, reward {}, scene grasp_left_locked_pad_92afda01bc597b07bd29.mjb
+D6 headline success (rule 3: fingertip segment, amended 2026-12-06): all 190/200 = 95.0% (95% CI 91.0%-97.3%); static_feasible 188/190 = 98.9% (95% CI 96.2%-99.7%)
+  rule 3 fingertip segment (amended): all 190/200 = 95.0% (95% CI 91.0%-97.3%); static_feasible 188/190 = 98.9% (95% CI 96.2%-99.7%)
+  rule 3 pad within X = 20 (D19): all 190/200 = 95.0% (95% CI 91.0%-97.3%); static_feasible 188/190 = 98.9% (95% CI 96.2%-99.7%)
+held at the end (not dropped, thumb + another tip in contact): all 192/200 = 96.0% (95% CI 92.3%-98.0%)
+  X = 15: all 190/200 = 95.0% (95% CI 91.0%-97.3%); static_feasible 188/190 = 98.9% (95% CI 96.2%-99.7%)
+  X = 25: all 190/200 = 95.0% (95% CI 91.0%-97.3%); static_feasible 188/190 = 98.9% (95% CI 96.2%-99.7%)
+  strict (rules 2, 3 on every step, X = 20): all 177/200 = 88.5% (95% CI 83.3%-92.2%)
+  strict (rules 2, 3 on every step, fingertip segment): all 177/200 = 88.5% (95% CI 83.3%-92.2%)
+failure phase: none 190, approach 8, hold 2
+D6 rules over episodes reaching the hold window (192): rule1 lifted 192, rule2 >= 95% 192, rule3 >= 95% 190, rule4 192, rule3 segment >= 95% 190
+D10 metrics, median [p10, p90] over episodes that reached the hold window (time in env steps):
+  r_mean                        3.120 [   1.984,    5.737]  n=192
+  r_max                         3.761 [   2.178,    7.362]  n=192
+  total_force_max               3.549 [   2.235,    5.513]  n=192
+  total_force_med               3.035 [   1.680,    5.034]  n=192
+  total_force_p95               3.384 [   2.025,    5.456]  n=192
+  hold_slip_mm                  0.817 [   0.474,    3.722]  n=192
+  rot_hold_deg                  4.255 [   1.695,   11.165]  n=192
+  drift_hold_mm                 2.872 [   1.064,    6.477]  n=192
+  hold_wmax                     0.131 [   0.041,    0.831]  n=192
+  hold_ntips_mean               2.000 [   2.000,    2.000]  n=192
+  longest_rule2_viol            0.000 [   0.000,    0.000]  n=192
+  longest_rule3_viol            0.000 [   0.000,    0.000]  n=192
+  time_to_grasp                57.000 [  49.000,   64.000]  n=192
+  time_to_lift                200.000 [ 196.000,  205.000]  n=192
+  hold_fmax_thumb               1.840 [   1.160,    2.825]  n=192
+  hold_fmax_index               1.674 [   1.070,    2.732]  n=192
+  hold_fmax_middle              0.000 [   0.000,    0.000]  n=192
+  hold_fmean_thumb              1.584 [   0.874,    2.565]  n=192
+  hold_fmean_index              1.436 [   0.804,    2.426]  n=192
+  hold_nonprec_palm             0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_thumb_base       0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_proximal         0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_tip_outside_X    0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_tip_dorsal       0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_frac_X15         0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_frac_X20         0.000 [   0.000,    0.000]  n=192
+  hold_nonprec_frac_X25         0.000 [   0.000,    0.000]  n=192
