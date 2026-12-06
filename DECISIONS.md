@@ -459,6 +459,9 @@ r ≥ 1.3; object-scaled only if it lowers the median final pad angle by ≥ 5°
 - Evaluation placements are fixed per D9 seed (one draw of the region per seed). Training
   draws from a separate library of training placements (seed 7).
 - **static_feasible (D8)** now means: a pose exists at the chosen index limit.
+- **Script variant (STEP 2, rule: best D6 headline success on the selection seeds, ≤ 5
+  variants): V2, pre-pose back-off 0.15 rad** (other timings as above). 84.5% on selection;
+  the five variants are within noise of each other (83.0–84.5%; R9).
 
 **Pilot compute.** One Stage A worker measured 2.15 GB at start-up and 1.4 GB after. 12
 workers plus the main process exceed 20 GB, so the pilot uses **10 workers** (D2 memory limit

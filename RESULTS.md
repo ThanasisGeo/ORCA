@@ -752,3 +752,68 @@ at least 10 GB free throughout:
 
 **≥ 80%, so this region is used** (D17, D8). For comparison, the approved D8 region covers
 50.6% at 45° (R8.1).
+
+## R9. Phase 2.2: scripted precision-grasp baseline (2026-12-06, overnight STEP 2)
+
+**Code:** ORCA commit **`COMMIT_R9`**, `orca_sim` `eee91be` (local only). Env
+`precision/stage_a.py` (D3 timeline, D5/D6/D10, D11 observation, D12 settings, locked wrist,
+pad mesh). Evaluator `precision/eval_a.py`. Scripted only: the residual is zero.
+
+**Setup:**
+- Region and pose selection per D17: centre (0.1975, −0.0325) ± 5 mm, yaw 45° ± 10°, sides
+  34–40 mm; thumb–index pose at the 45° index limit, else at 60°, else none.
+- Pose library (`placement.py library`, 7.4 min): static_feasible **93.3%** of 2,000 training
+  placements, **95.0%** of the 200 selection placements, **94.2%** of the 500 test
+  placements. Without any pose (the hand stays open): 77 / 8 / 17.
+- Object range **A0**: 20–100 g, μ 0.8–1.2 (D8), drawn per episode seed.
+- Closing offset 0.075 rad (D17). Deterministic. D6 success at X = 20 unless stated.
+
+**Tuning on the 200 selection seeds only** (5 variants; choice by D6 headline success):
+
+| Variant | Change from D17 defaults | Selection success | Wilson 95% CI | Failure phases |
+|---|---|---|---|---|
+| V1 | none (pre-pose back-off 0.30 rad; 0.4 / 0.9 / 1.2 s) | 166/200 = 83.0% | 77.2–87.6% | hold 25, approach 8, closure 1 |
+| **V2** | **back-off 0.15 rad** | **169/200 = 84.5%** | 78.8–88.9% | hold 23, approach 8 |
+| V3 | back-off 0.50 rad | 168/200 = 84.0% | 78.3–88.4% | hold 24, approach 8 |
+| V4 | slower closing (contact 1.1 s, closed 1.45 s) | 168/200 = 84.0% | 78.3–88.4% | hold 23, approach 8, closure 1 |
+| V5 | faster (0.3 / 0.6 / 0.75 s) | 168/200 = 84.0% | 78.3–88.4% | hold 24, approach 8 |
+
+The variants are within noise of each other; V2 is chosen by the rule.
+
+**V1 failure breakdown** (the hold failures all break rule 3; all are static_feasible):
+- tip contact **outside the distal 20 mm**: 15 episodes. The contact point moves proximally
+  along the finger after closing;
+- **thumb base or proximal link** (category `thumb_base`, thumb links other than T-DP)
+  touching the cube: 9 episodes, index starting angles 33–43°;
+- the 8 approach failures are the 8 placements with no pose at all.
+
+**D3 check (lowering speed), V2 on the 200 selection seeds:**
+
+| Lowering | Success | Wilson 95% CI |
+|---|---|---|
+| 4 cm/s (D3) | 169/200 = 84.5% | 78.8–88.9% |
+| 2 cm/s (lowering 1.5–3.5 s, hold window 3.5–5.0 s) | 166/200 = 83.0% | 77.2–87.6% |
+
+Discordant pairs: 5 succeed only at 4 cm/s, 2 only at 2 cm/s; **exact McNemar p = 0.45**.
+No significant difference: D3's hypothesis that 4 cm/s is quasi-static is not contradicted.
+
+**Reported: V2 on the 500 test seeds** (`stageA_eval_V2_test.{csv,txt}`):
+
+| | Success | Wilson 95% CI |
+|---|---|---|
+| **D6 headline, all episodes** | **424/500 = 84.8%** | **81.4–87.7%** |
+| D6 headline, static_feasible episodes | 414/471 = 87.9% | 84.6–90.5% |
+| X = 15 / X = 25 | 84.4% / 86.2% | 81.0–87.3% / 82.9–88.9% |
+| strict (rules 2 and 3 on every step) | 423/500 = 84.6% | 81.2–87.5% |
+
+- **Failure phase:** hold 58, approach 17 (no pose), closure 1.
+- **D6 rules**, over the 483 episodes reaching the hold window: rule 1 (lifted) 483; rule 2
+  481; **rule 3: 424**; rule 4 (≤ 10 N) 483. Rule 3, non-precision contact, is the only
+  material failure.
+- **D10, medians [p10, p90] over those 483:**
+  - r: 8.1 [4.7, 16.8]. The script grips far above D6's band of 1.3–3 on A0 cubes, as R8.2
+    predicted.
+  - total tip force max: 4.8 N [3.9, 5.7]; per tip about 2.3 N each.
+  - slip: 0.77 mm [0.49, 1.07]; rotation over the hold: 2.2° [1.3, 3.6]; drift: 0.31 mm.
+  - time to grasp: 0.91 s; time to lift (bottom 2 cm above the table): 2.02 s.
+- **Go/no-go (D13): ≥ 30% → GO.** On to the Phase 3 pilot (D16).

@@ -69,7 +69,7 @@ class StageAEnv(gym.Env):
 
     def __init__(self, library: str = "library_stageA.json", split: str = "train", stage: str = "A0",
                  residual_scale: float = 0.15, script: dict | None = None, reward: dict | None = None,
-                 render_mode: str | None = None):
+                 render_mode: str | None = None, lower_speed: float = 0.04):
         from orca_sim import OrcaHandGrasp
 
         self.inner = OrcaHandGrasp(side="left", motor_force_limit=CAP, wrist="locked", tip_collision="pad",
@@ -122,6 +122,11 @@ class StageAEnv(gym.Env):
         self.action_space = spaces.Box(-1.0, 1.0, shape=(16,), dtype=np.float32)
         self.observation_space = spaces.Box(-np.inf, np.inf, shape=(111,), dtype=np.float32)
         self.entry = None
+        # D3 timeline; lower_speed 0.04 m/s is the definition, 0.02 the D3 check (the hold window moves later)
+        self.lower_speed = lower_speed
+        self.lower_end = LOWER_START + int(round(LOWER_DEPTH / lower_speed / DT))
+        self.hold0 = self.lower_end
+        self.ep_steps = self.hold0 + (EP_STEPS - HOLD0)
         import ctypes, gc
         gc.collect()
         ctypes.CDLL("libc.so.6").malloc_trim(0)   # drop the start-up peak (2.15 GB -> 1.4 GB measured)
@@ -234,14 +239,14 @@ class StageAEnv(gym.Env):
         d.ctrl[:] = tgt
         for _ in range(5):
             k = self.t * 5 + _ + 1                      # physics step count
-            depth = np.clip((k * 0.002 - LOWER_START * DT) * 0.04, 0.0, LOWER_DEPTH)
+            depth = np.clip((k * 0.002 - LOWER_START * DT) * self.lower_speed, 0.0, LOWER_DEPTH)
             d.mocap_pos[e._table_mocap] = e._table_home - [0, 0, depth]
             mujoco.mj_step(m, d)
         self.t += 1
         c = self._contacts()
         self._metrics_step(c, a)
         terminated = bool(self._dropped())
-        truncated = self.t >= EP_STEPS
+        truncated = self.t >= self.ep_steps
         rew = self._reward(c, a, terminated, truncated)
         self.prev_res = a
         info = {}
@@ -263,7 +268,7 @@ class StageAEnv(gym.Env):
         if self.t < LOWER_START:
             return False
         # resting on the (lowered) table, or fallen off it
-        return (self.t >= LOWER_END and self.obj_bottom() < self.table_top() + 0.003) or \
+        return (self.t >= self.lower_end and self.obj_bottom() < self.table_top() + 0.003) or \
             self.d.xpos[self.inner._obj_body][2] < self.table_z - 0.10
 
     def _contacts(self):
@@ -344,10 +349,10 @@ class StageAEnv(gym.Env):
             pads.append(Rp.T @ (p - pp) - po)
         tf = self.c["tipF"][20.0]
         obs = np.concatenate([
-            d.qpos[e._act_qpos], d.qvel[e._act_qvel], self.script_target(min(self.t, EP_STEPS - 1)), self.prev_res,
+            d.qpos[e._act_qpos], d.qvel[e._act_qvel], self.script_target(min(self.t, self.ep_steps - 1)), self.prev_res,
             po, Ro[:, 0], Ro[:, 1], lin, ang, [self.side / 2] * 3, [self.mass, self.mu],
             np.concatenate(pads), tf, (tf >= F_MIN).astype(float),
-            [(Rp.T @ (np.array([0, 0, self.table_top()]) - pp))[2]], [self.t / EP_STEPS]])
+            [(Rp.T @ (np.array([0, 0, self.table_top()]) - pp))[2]], [self.t / self.ep_steps]])
         return obs.astype(np.float32)
 
     # ------------------------------------------------------------------ reward (pilot, DECISIONS D16)
@@ -398,10 +403,10 @@ class StageAEnv(gym.Env):
 
     def _metrics_final(self, terminated, quick=False):
         S = self.M["steps"]
-        H = [s for s in S if s["t"] >= HOLD0]
+        H = [s for s in S if s["t"] >= self.hold0]
         out: dict[str, Any] = {}
         mg_mu = self.mass * 9.81 / self.mu
-        complete = len(H) == EP_STEPS - HOLD0 and not terminated
+        complete = len(H) == self.ep_steps - self.hold0 and not terminated
         for x in XS:
             if not H:
                 out[f"success_X{int(x)}"] = False
@@ -455,7 +460,7 @@ class StageAEnv(gym.Env):
             phase = "approach"
         elif not (S[LOWER_START - 1]["rule2"] if len(S) >= LOWER_START else False):
             phase = "closure"
-        elif terminated and len(S) < HOLD0 or any(not s["lifted"] for s in S if LOWER_END <= s["t"] < HOLD0 + 1):
+        elif terminated and len(S) < self.hold0 or any(not s["lifted"] for s in S if self.lower_end <= s["t"] < self.hold0 + 1):
             phase = "lift"
         else:
             phase = "hold"
