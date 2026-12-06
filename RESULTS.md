@@ -969,7 +969,7 @@ workers; at most 10M steps; same evaluation and stopping rules, on A1 selection 
 - Not used for anything yet (D14).
 
 **R12b. One-finger lift on the cache (option (b) prep, D7a check 5; PROVISIONAL)** (2026-12-06, after the D19 runs).
-**Code:** `precision/palmup_lift.py` (ORCA commit after `56d682c`, see the commit that adds this text);
+**Code:** `precision/palmup_lift.py` (ORCA commit **`138dabc`**);
 out/`palmup_lift_provisional.{csv,txt}`.
 - **Poses:** the 163 cache poses kept at every mass and μ (R12). Same scene, re-seat and grid
   (4 masses × 3 μ).
