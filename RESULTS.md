@@ -865,7 +865,7 @@ worker-import fix and the memory changes in this commit), `orca_sim` `eee91be`.
 
 ## R11. Stage B PREVIEW on the pilot checkpoint (2026-12-06, overnight step 4a; Stage B is not defined yet)
 
-**Code:** ORCA commit **`COMMIT_R11`**. `eval_a.py --stageb`; pilot checkpoint
+**Code:** ORCA commit **`1f43c9d`**. `eval_a.py --stageb`; pilot checkpoint
 `pilot_A0_s0/model_3000000` (R10.2) and script V2 alone, both on the **200 selection
 seeds**, object range A0.
 - **Drop:** the table is removed instantly at 1.5 s instead of being lowered (D3's old task).
