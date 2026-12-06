@@ -1155,6 +1155,7 @@ PSS of main + workers; workers 1 s apart):
   - Not a result: one 1M evaluation gave 98/100, consistent with D19.
 - *Note:* `fork` inherits the parent's torch, so its per-worker PSS is higher (303 MB vs 244). Its whole-job PSS
   was lower in the 14-minute run (4.8 GB at 16 workers) because inherited pages are shared. Both are far inside D2.
-  `forkserver` stays the default: SB3 recommends it as thread-safe, and it measured fastest at 16 workers here.
+  `forkserver` stays the default (SB3 recommends it as thread-safe); fork and forkserver throughput were not compared
+  under the same 16-worker test.
 - **A different worker count changes PPO's rollout size** (n_steps 400 × workers). 16 workers is a config change for
   future runs (D2), not for D19. Keeping the 3,200-sample rollout with 16 workers would need n_steps 200.
