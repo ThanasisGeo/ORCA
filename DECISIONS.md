@@ -209,6 +209,10 @@ drafted in D7a below.** Option (b) stays a stretch goal.
 
 ### D7a. Stage C, option (a): palm-up two-finger pivot (PROPOSED draft, 2026-12-06; nothing run)
 
+*Reviewed by Michalis 2026-12-06: draft accepted, stays PROPOSED. The **116-d observation is
+APPROVED** (item below). Added on 2026-12-06: the closing-offset easing schedule, two prep checks
+(middle-finger force, torsional resistance) and the μ_torsion sensitivity.*
+
 Michalis chose option (a) on 2026-12-06. Before any multi-seed run: this draft, then a **one-seed pilot
 (≤ 10M steps) to measure the real step budget**, approved separately.
 
@@ -244,17 +248,29 @@ direction is the one with the ≥ 90° range. Middle, ring and pinky start strai
   1. 0–0.5 s: hold the cached pinch (thumb, index at the seated pose + 0.075 rad along Jᵀn).
   2. 0.5–1.2 s: the **middle finger** moves to a contact point on a cube face next to the pinched
      faces, offset 10–15 mm from the pinch axis (lever arm), via the R4/R5 Jacobian solve.
-  3. 1.2–4.5 s: the middle fingertip follows a **circular arc about the pinch axis** at a constant
-     angular rate (90° plus a margin over 3.3 s), so it pushes the face round; thumb and index
-     hold their targets. If the arc leaves the middle finger's workspace before 90°, the script
+  3. 1.2–1.5 s: **thumb and index ease** their closing offset (along Jᵀn, inf-norm) linearly from
+     0.075 rad to **offset_ease** (schedule below), so the pinch resists the turn less.
+  4. 1.5–4.5 s: the middle fingertip follows a **circular arc about the pinch axis** at a constant
+     angular rate (90° plus a margin over 3.0 s), so it pushes the face round; thumb and index
+     stay at offset_ease. If the arc leaves the middle finger's workspace before 90°, the script
      stops there (a reachability check comes first, below).
-  4. 4.5–6 s: hold.
+  5. 4.5–4.8 s: thumb and index **re-tighten** linearly back to 0.075 rad; the middle finger holds.
+  6. 4.8–6 s: hold (success is judged over 5.5–6 s).
+- **offset_ease, per object** ("the smallest offset that held in R8.2 for that object"): R8.2
+  measured two loads, so it is interpolated on the required pinch force m·g/μ:
+  - 50 g μ 1.0 (m·g/μ = 0.49 N) held at **0.025** rad; 150 g μ 0.5 (2.94 N) needed **0.075** rad
+    (0.05 held 8/10);
+  - offset_ease = 0.025 + (0.075 − 0.025)·(m·g/μ − 0.49)/(2.94 − 0.49), **clipped to
+    [0.025, 0.075]**.
+  - *Hypothesis:* R8.2 was palm-down, with gravity pulling the cube along the pads; palm-up and
+    with the middle finger pushing, the load on the pinch differs. The residual (±0.15 rad) can
+    move the thumb/index targets above or below this schedule.
 - **Residual:** ±0.15 rad on the 16 actuators (D11a), as in Stage A: it can modulate the pinch
   force (the torsional friction that resists the turn), correct the middle finger's path, and use
   thumb/index rolling.
-- Observation: D11's 111-d layout. *Proposed addition (needs approval):* θ as (sin, cos) and the
-  initial pinch axis in the palm frame (+5). θ can be derived from the observed orientation, but
-  not easily.
+- **Observation: 116-d (APPROVED, 2026-12-06, Michalis):** D11's 111-d layout plus **θ as (sin θ,
+  cos θ)** about the starting pinch axis and **that axis** (unit vector), both in the palm frame,
+  both **privileged (P)**.
 - Reward: drafted with the pilot proposal (progress in θ, the Stage A hold and contact terms).
 
 **Prep checks before the pilot (minutes of compute each; after the Stage A seeds):**
@@ -262,6 +278,23 @@ direction is the one with the ≥ 90° range. Middle, ring and pinky start strai
 2. Middle-finger arc reachability per cached pose: the fraction whose arc reaches ≥ 90° with
    D4/D4a contact and no other link.
 3. Static wrist torque in the palm-up mount (R7.3 method), logged for D15.
+4. **Middle-finger force vs torsional resistance** (added 2026-12-06, Michalis). At the reachable
+   middle-finger contact points 10–15 mm from the pinch axis (from check 2), the **maximum
+   tangential push** the middle finger can produce, by statics (Jᵀf = τ, every joint within the
+   0.3 N·m cap; the kp 2 servo reaches the cap only with a large target error, so the cap is the
+   bound). Compare the torque it gives, F_t·d, with the **torsional resistance of the pinch,
+   2·μ_torsion·N** (MuJoCo condim 4: each contact resists a twist up to μ_torsion·N, μ_torsion in
+   metres; the pair's coefficient is the larger of the two geoms'), for the grip forces we use:
+   N per pad from R9 (script, r ≈ 8) and R10 (policy, r ≈ 2.2–2.5), and from the eased offsets
+   (N ≈ (1.4 N + 61 N/rad × offset)/2, R8.2 fit). Reported as the margin F_t·d / (2·μ_torsion·N)
+   at the three μ_torsion values below.
+5. (After all three Stage A seeds, for option (b); recorded in R12): the one-finger-lift check on
+   the 163-pose cache.
+
+**Torsional friction sensitivity (added 2026-12-06, Michalis).** The cube's torsional coefficient
+**0.005** is MuJoCo's default, not a measurement. Stage C results (the pilot and any reported run)
+are given at **μ_torsion ∈ {0.002, 0.005, 0.01}**: training at 0.005 unless decided otherwise;
+evaluation at all three, on the same seeds (paired). Prep check 4 is also reported at all three.
 
 ## D8. Stage A object range, curriculum and placement (DECIDED, 2026-12-05, Michalis)
 
