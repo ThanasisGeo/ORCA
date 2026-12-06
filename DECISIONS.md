@@ -682,7 +682,7 @@ A2`, `precision/eval_a.py`, pipeline `final_a.sh`, report `precision/final_a_rep
   script V2 A2 selection CI, **77.7–88.0%** (167/200 = 83.5%, R13). The pipeline stops and does
   not start the next seed;
 - the runs' memory goes **over 20 GB**: the summed PSS of the job's processes, sampled every
-  5 s. The MemAvailable watchdog also stays on (6 GB; **4 GB from 2026-12-06 15:10**, below).
+  5 s. The MemAvailable watchdog also stays on (6 GB; **4 GB from 2026-12-06 15:03**, below).
 
 **Choices made when writing D19, accepted by Michalis (DECIDED, 2026-12-06):** the curriculum
 gate and one-stage-per-evaluation reading (below); env seeds 1000·s + i; checkpoint candidates
@@ -698,11 +698,11 @@ under `final_a.sh`, so a supervisor applies the rule to it.)
 available); **seed 2 run once more** with the D19 settings and guards unchanged (6 GB free-memory guard). If it is
 killed again: stop, and report Stage A with **two seeds plus the gap** to D9's three.
 
-**Free-memory guard lowered to 4 GB (DECIDED, 2026-12-06 15:10, Michalis; for all further runs).** Reason: the
+**Free-memory guard lowered to 4 GB (DECIDED, 2026-12-06 15:03, Michalis; for all further runs).** Reason: the
 job never grows (PSS flat at about 11 GB in every run); all three kills came from **other programs** on the PC and
 the **worker start-up spike** (2.15 GB per worker for the first minute), not from the job. The **20 GB job limit
 stays**. In the pipelines, `GUARD_GB` (env `ORCA_GUARD_GB`, default 4). The seed 2 attempt started at 15:00 with
-the 6 GB guard was stopped at 15:08 (6 min of training, folder `final_A_s2_stopped3`) to apply it, and seed 2
+the 6 GB guard was stopped at 15:02 (1 min after its step-0 check, folder `final_A_s2_stopped3`) to apply it, and seed 2
 restarted from scratch: **one attempt**; if killed, Stage A is reported with two seeds plus the gap.
 
 The curriculum is read as one stage per evaluation: the A2 script already scores ≥ 80%, so A0 → A1
