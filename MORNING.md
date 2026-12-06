@@ -110,3 +110,6 @@ I skipped step 4d (below). Everything finished by 05:47; nothing ran after that.
    or a lighter model per worker (visual meshes). Your call.
 6. The `orca_sim` push (`eee91be`), after you talk to Thanasis.
 7. Hand height (+5/+10 mm) is still unmeasured, if you want it.
+
+---
+Last commit before this file: `fe9c19a` (R12). Runs finished 05:47; nothing running after that.
