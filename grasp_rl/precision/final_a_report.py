@@ -36,7 +36,7 @@ def _val(v):
 
 
 def load(path):
-    return [{k: _val(v) for k, v in r.items()} for r in csv.DictReader(open(path))]
+    return [{k: _val(v) for k, v in r.items() if v != ""} for r in csv.DictReader(open(path))]   # empty = metric absent
 
 
 def mcnemar(b, c):

@@ -1,0 +1,128 @@
+Stage A final report (D19): chosen checkpoint per training seed on the 500 A2 test seeds; script V2 on the same seeds: 418/500 = 83.6% (95% CI 80.1%-86.6%)
+
+=== training seed 0: curriculum changes [{'steps': 0, 'to': 'A1'}, {'steps': 1000000, 'to': 'A2'}]; stop: reached 6,000,000 steps
+  steps     100-seed eval (A2 sel)   200-seed choice (A2 sel)
+          0   84/100 (train stage A0)   
+  1,000,000   97/100 (train stage A1)   191/200 = 95.5% (95% CI 91.7%-97.6%)   <- chosen
+  2,000,000   96/100 (train stage A2)   190/200 = 95.0% (95% CI 91.0%-97.3%)
+  3,000,000   95/100 (train stage A2)   187/200 = 93.5% (95% CI 89.2%-96.2%)
+  4,000,000   96/100 (train stage A2)   187/200 = 93.5% (95% CI 89.2%-96.2%)
+  5,000,000   94/100 (train stage A2)   184/200 = 92.0% (95% CI 87.4%-95.0%)
+  6,000,000   93/100 (train stage A2)   183/200 = 91.5% (95% CI 86.8%-94.6%)
+--- seed 0, checkpoint 1,000,000, 500 A2 test seeds
+D6 headline success (X = 20): all 481/500 = 96.2% (95% CI 94.1%-97.6%); static_feasible 469/471 = 99.6% (95% CI 98.5%-99.9%)
+held at the end (not dropped, thumb + another tip in contact): all 483/500 = 96.6% (95% CI 94.6%-97.9%)
+  X = 15: all 481/500 = 96.2% (95% CI 94.1%-97.6%); static_feasible 469/471 = 99.6% (95% CI 98.5%-99.9%)
+  X = 25: all 481/500 = 96.2% (95% CI 94.1%-97.6%); static_feasible 469/471 = 99.6% (95% CI 98.5%-99.9%)
+  strict (rules 2, 3 on every step, X = 20): all 477/500 = 95.4% (95% CI 93.2%-96.9%)
+failure phase: none 481, approach 17, hold 2
+D6 rules over episodes reaching the hold window (483): rule1 lifted 483, rule2 >= 95% 483, rule3 >= 95% 481, rule4 483
+D10 metrics, median [p10, p90] over episodes that reached the hold window (time in env steps):
+  r_mean                        4.339 [   1.819,   11.455]  n=483
+  r_max                         4.770 [   2.032,   12.908]  n=483
+  total_force_max               4.591 [   3.021,    5.948]  n=483
+  hold_slip_mm                  0.885 [   0.502,    1.592]  n=483
+  rot_hold_deg                  4.730 [   1.752,   10.335]  n=483
+  drift_hold_mm                 1.327 [   0.590,    2.422]  n=483
+  hold_wmax                     0.106 [   0.032,    0.251]  n=483
+  hold_ntips_mean               2.000 [   2.000,    2.000]  n=483
+  longest_rule2_viol            0.000 [   0.000,    0.000]  n=483
+  longest_rule3_viol            0.000 [   0.000,    0.000]  n=483
+  time_to_grasp                78.000 [  61.200,   90.000]  n=483
+  time_to_lift                206.000 [ 200.000,  219.000]  n=483
+  hold_fmax_thumb               2.361 [   1.565,    3.037]  n=483
+  hold_fmax_index               2.254 [   1.449,    2.908]  n=483
+  hold_fmax_middle              0.000 [   0.000,    0.000]  n=483
+  hold_fmean_thumb              2.158 [   1.425,    2.818]  n=483
+  hold_fmean_index              2.033 [   1.323,    2.682]  n=483
+  hold_nonprec_palm             0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_thumb_base       0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_proximal         0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_tip_outside_X    0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_tip_dorsal       0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_frac_X15         0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_frac_X20         0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_frac_X25         0.000 [   0.000,    0.000]  n=483
+paired vs script V2 (same 500 seeds): success only by script 0, only by policy 63; exact McNemar p = 2.2e-19
+
+=== training seed 1: curriculum changes [{'steps': 0, 'to': 'A1'}, {'steps': 1000000, 'to': 'A2'}]; stop: reached 6,000,000 steps
+  steps     100-seed eval (A2 sel)   200-seed choice (A2 sel)
+          0   84/100 (train stage A0)   
+  1,000,000   97/100 (train stage A1)   191/200 = 95.5% (95% CI 91.7%-97.6%)   <- chosen
+  2,000,000   94/100 (train stage A2)   182/200 = 91.0% (95% CI 86.2%-94.2%)
+  3,000,000   95/100 (train stage A2)   183/200 = 91.5% (95% CI 86.8%-94.6%)
+  4,000,000   87/100 (train stage A2)   176/200 = 88.0% (95% CI 82.8%-91.8%)
+  5,000,000   90/100 (train stage A2)   178/200 = 89.0% (95% CI 83.9%-92.6%)
+  6,000,000   93/100 (train stage A2)   181/200 = 90.5% (95% CI 85.6%-93.8%)
+--- seed 1, checkpoint 1,000,000, 500 A2 test seeds
+D6 headline success (X = 20): all 482/500 = 96.4% (95% CI 94.4%-97.7%); static_feasible 470/471 = 99.8% (95% CI 98.8%-100.0%)
+held at the end (not dropped, thumb + another tip in contact): all 479/500 = 95.8% (95% CI 93.7%-97.2%)
+  X = 15: all 482/500 = 96.4% (95% CI 94.4%-97.7%); static_feasible 470/471 = 99.8% (95% CI 98.8%-100.0%)
+  X = 25: all 482/500 = 96.4% (95% CI 94.4%-97.7%); static_feasible 470/471 = 99.8% (95% CI 98.8%-100.0%)
+  strict (rules 2, 3 on every step, X = 20): all 421/500 = 84.2% (95% CI 80.7%-87.1%)
+failure phase: none 482, approach 17, hold 1
+D6 rules over episodes reaching the hold window (483): rule1 lifted 483, rule2 >= 95% 482, rule3 >= 95% 482, rule4 482
+D10 metrics, median [p10, p90] over episodes that reached the hold window (time in env steps):
+  r_mean                        3.978 [   2.222,    7.305]  n=483
+  r_max                         5.781 [   3.257,   10.789]  n=483
+  total_force_max               5.641 [   2.751,    7.607]  n=483
+  hold_slip_mm                  0.947 [   0.536,    4.315]  n=483
+  rot_hold_deg                  5.974 [   3.076,   10.316]  n=483
+  drift_hold_mm                 2.220 [   0.901,    3.765]  n=483
+  hold_wmax                     0.159 [   0.070,    0.857]  n=483
+  hold_ntips_mean               2.000 [   1.993,    2.000]  n=483
+  longest_rule2_viol            0.000 [   0.000,    1.000]  n=483
+  longest_rule3_viol            0.000 [   0.000,    0.000]  n=483
+  time_to_grasp                52.000 [  47.000,   59.000]  n=483
+  time_to_lift                202.000 [ 199.000,  207.000]  n=483
+  hold_fmax_thumb               2.878 [   1.406,    3.847]  n=483
+  hold_fmax_index               2.778 [   1.351,    3.763]  n=483
+  hold_fmax_middle              0.000 [   0.000,    0.000]  n=483
+  hold_fmean_thumb              2.075 [   0.876,    3.147]  n=483
+  hold_fmean_index              1.910 [   0.778,    3.044]  n=483
+  hold_nonprec_palm             0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_thumb_base       0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_proximal         0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_tip_outside_X    0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_tip_dorsal       0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_frac_X15         0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_frac_X20         0.000 [   0.000,    0.000]  n=483
+  hold_nonprec_frac_X25         0.000 [   0.000,    0.000]  n=483
+paired vs script V2 (same 500 seeds): success only by script 0, only by policy 64; exact McNemar p = 1.1e-19
+
+=== POOLED over seeds [0, 1] (1000 episodes; the test placements repeat across seeds, so the pooled CI treats correlated episodes as independent)
+D6 headline success (X = 20): all 963/1000 = 96.3% (95% CI 94.9%-97.3%); static_feasible 939/942 = 99.7% (95% CI 99.1%-99.9%)
+held at the end (not dropped, thumb + another tip in contact): all 962/1000 = 96.2% (95% CI 94.8%-97.2%)
+  X = 15: all 963/1000 = 96.3% (95% CI 94.9%-97.3%); static_feasible 939/942 = 99.7% (95% CI 99.1%-99.9%)
+  X = 25: all 963/1000 = 96.3% (95% CI 94.9%-97.3%); static_feasible 939/942 = 99.7% (95% CI 99.1%-99.9%)
+  strict (rules 2, 3 on every step, X = 20): all 898/1000 = 89.8% (95% CI 87.8%-91.5%)
+failure phase: none 963, approach 34, hold 3
+D6 rules over episodes reaching the hold window (966): rule1 lifted 966, rule2 >= 95% 965, rule3 >= 95% 963, rule4 965
+D10 metrics, median [p10, p90] over episodes that reached the hold window (time in env steps):
+  r_mean                        4.105 [   2.020,    9.104]  n=966
+  r_max                         5.371 [   2.515,   11.681]  n=966
+  total_force_max               4.974 [   2.905,    7.076]  n=966
+  hold_slip_mm                  0.910 [   0.509,    2.751]  n=966
+  rot_hold_deg                  5.437 [   2.189,   10.323]  n=966
+  drift_hold_mm                 1.613 [   0.702,    3.392]  n=966
+  hold_wmax                     0.136 [   0.043,    0.476]  n=966
+  hold_ntips_mean               2.000 [   2.000,    2.000]  n=966
+  longest_rule2_viol            0.000 [   0.000,    0.000]  n=966
+  longest_rule3_viol            0.000 [   0.000,    0.000]  n=966
+  time_to_grasp                59.000 [  48.000,   86.000]  n=966
+  time_to_lift                204.000 [ 199.000,  215.000]  n=966
+  hold_fmax_thumb               2.544 [   1.507,    3.589]  n=966
+  hold_fmax_index               2.431 [   1.400,    3.487]  n=966
+  hold_fmax_middle              0.000 [   0.000,    0.000]  n=966
+  hold_fmean_thumb              2.120 [   1.075,    2.958]  n=966
+  hold_fmean_index              1.988 [   0.955,    2.823]  n=966
+  hold_nonprec_palm             0.000 [   0.000,    0.000]  n=966
+  hold_nonprec_thumb_base       0.000 [   0.000,    0.000]  n=966
+  hold_nonprec_proximal         0.000 [   0.000,    0.000]  n=966
+  hold_nonprec_tip_outside_X    0.000 [   0.000,    0.000]  n=966
+  hold_nonprec_tip_dorsal       0.000 [   0.000,    0.000]  n=966
+  hold_nonprec_frac_X15         0.000 [   0.000,    0.000]  n=966
+  hold_nonprec_frac_X20         0.000 [   0.000,    0.000]  n=966
+  hold_nonprec_frac_X25         0.000 [   0.000,    0.000]  n=966
+spread across seeds: success 96.2%, 96.4% (mean 96.3%, sd 0.1%); static_feasible 99.6%, 99.8%
+pooled pairs (training seed x test seed) vs script V2: only script 0, only policy 127; exact McNemar p = 1.2e-38 (pairs are not independent across training seeds)

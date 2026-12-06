@@ -982,3 +982,56 @@ workers; at most 10M steps; same evaluation and stopping rules, on A1 selection 
 
 The selection CI (77.7–88.0%) is D19's step-0 check; the test rows are the paired comparator.
 
+
+### R13.1 Run log (D19)
+
+- **Seed 0** (11:52–12:46, evaluations included): ran to 6M steps without incident; peak job PSS about 11 GB.
+- **Seed 1, first attempt: killed at 12:51** (5.5 min in, during training) by the **MemAvailable < 6 GB guard**
+  (job PSS 11.1 GB; free memory fell to 5 GB). Cause: an interactive `view_a.py` viewer (1.8 GB) was started at
+  the same time. Not a growth of the job. Per the retry rule (D19), seed 1 restarts **once from scratch** (2 min
+  after the viewer closed); the killed run is kept as `runs_a/final_A_s1_killed1`. A second kill of seed 1 would
+  stop the pipeline.
+- **Seed 1, second attempt** (12:58–13:59): ran to 6M steps without incident.
+- **Seed 2, first attempt: killed at 14:53** (≈ 5.7M steps, just before its last evaluation; 95/100 at 5M) by the
+  MemAvailable < 6 GB guard. No viewer this time: the job stayed at 11 GB while other programs on the PC grew
+  (Chrome ≈ 2.5 GB, gnome-software 1 GB, VS Code). Kept as `runs_a/final_A_s2_killed1`.
+- **Seed 2, retry: killed at 14:56**, 57 s after the restart, during the workers' start-up peak (free memory
+  5 GB). Kept as `runs_a/final_A_s2_killed2`. Other programs then held about 15 GB, against about 11 GB in the
+  morning, so the 8-worker job (≈ 11 GB) no longer fitted above the 6 GB guard.
+- **Pipeline stopped** under the retry rule (same seed killed twice). Seed 2 has no reported result.
+
+### R13.2 Seeds 0 and 1 (PARTIAL: 2 of the 3 D19 seeds; seed 2 stopped, R13.1)
+
+**Code:** ORCA commit **`1105fac`** (trainer, pipeline), `orca_sim` `eee91be`; report
+`precision/final_a_report.py`, full text in out/`stageA_final_report.txt` (all D10 metrics). Config D19.
+
+**Checkpoint choice** (D6 success on the 200 A2 selection seeds; the 100-seed in-training evaluation in brackets):
+
+| Seed | 1M | 2M | 3M | 4M | 5M | 6M | Chosen |
+|---|---|---|---|---|---|---|---|
+| 0 | **95.5%** (97) | 95.0% (96) | 93.5% (95) | 93.5% (96) | 92.0% (94) | 91.5% (93) | 1M |
+| 1 | **95.5%** (97) | 91.0% (94) | 91.5% (95) | 88.0% (87) | 89.0% (90) | 90.5% (93) | 1M |
+
+Curriculum in both: A0 → A1 at step 0, A1 → A2 at 1M (so the chosen 1M checkpoints trained on A0/A1 only).
+
+**Test (500 A2 test seeds, chosen checkpoint, once):**
+
+| | D6 success, all | Over static_feasible | Strict | Failure phases | Paired vs script V2 (only script / only policy) | Exact McNemar |
+|---|---|---|---|---|---|---|
+| Script V2 (R13.0) | 418/500 = 83.6% (80.1–86.6%) | 408/471 = 86.6% | | hold 64, approach 17, closure 1 | | |
+| Seed 0 | **481/500 = 96.2%** (94.1–97.6%) | 469/471 = 99.6% (98.5–99.9%) | 95.4% | approach 17, hold 2 | 0 / 63 | p = 2e-19 |
+| Seed 1 | **482/500 = 96.4%** (94.4–97.7%) | 470/471 = 99.8% (98.8–100%) | 84.2% | approach 17, hold 1 | 0 / 64 | p = 1e-19 |
+| Pooled (1,000) | **963/1000 = 96.3%** (94.9–97.3%) | 939/942 = 99.7% (99.1–99.9%) | 89.8% | approach 34, hold 3 | 0 / 127 | (pairs not independent) |
+
+- Spread across the two seeds: 96.2% and 96.4%.
+- **The policy never loses an episode the script wins** (0 in both seeds). 17 of the 19 failures per seed are the
+  placements with no pose (approach phase).
+- D10 at the chosen checkpoints (median over hold-window episodes, seed 0 / seed 1): r 4.3 / 4.0 (p10–p90
+  1.8–11.5 / 2.2–7.3), total force max 4.6 / 5.6 N, slip 0.9 / 0.9 mm, rotation 4.7 / 6.0°, drift 1.3 / 2.2 mm,
+  non-precision contact 0 in every category. Seed 1's strict rate (84.2%) is lower: short rule-2 gaps
+  (p90 of the longest gap 1 step).
+- **Finding: success falls with more training** (both seeds, 200-seed choice): 95.5% at 1M down to 91.5% / 90.5% at 6M,
+  while the median r of the 100-seed evaluations falls from about 4 to 1.5–1.8 and hold failures rise.
+  *Hypothesis:* the r-band penalty (D16, r > 3 penalised) keeps pushing the grip lighter, towards r ≈ 1.5, where some
+  A2 cubes (μ down to 0.5) slip. Consequence: the chosen checkpoints sit **above** D6's band (median r ≈ 4).
+- Seed 2 for comparison (killed run, not reported): 98/97/96/96/95 on the 100-seed evaluations at 1–5M.
