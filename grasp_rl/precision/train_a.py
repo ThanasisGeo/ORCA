@@ -31,11 +31,14 @@ from placement import wilson  # noqa: E402
 from vecnorm_io import save_obs_rms  # noqa: E402
 
 RUNS = Path(__file__).resolve().parents[1] / "runs_a"
+_HERE = str(Path(__file__).resolve().parent)
 
 
 def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", script=None, delay=0.0):
     def _f():
         time.sleep(delay)          # stagger start-up: each worker peaks at 2.15 GB while building the model
+        import sys as _s
+        _s.path.insert(0, str(Path(__file__).resolve().parent) if "__file__" in globals() else _HERE)
         from stage_a import StageAEnv
         return StageAEnv(library=library, split=split, stage=stage, residual_scale=scale, script=script)
     return _f

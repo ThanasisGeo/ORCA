@@ -33,7 +33,7 @@ def _init(args):
 
     _G["env"] = StageAEnv(library=args["library"], split=args["split"], stage=args["stage"],
                           residual_scale=args.get("scale", 0.15), script=args["script"],
-                          lower_speed=args.get("lower_speed", 0.04))
+                          lower_speed=args.get("lower_speed", 0.04), stageb=args.get("stageb"))
     _G["policy"] = None
     if args.get("policy"):
         import torch
@@ -74,6 +74,7 @@ def summarize(rows, header):
 
     F = [r for r in rows if r["static_feasible"]]
     lines.append(f"D6 headline success (X = 20): all {rate(rows)}; static_feasible {rate(F)}")
+    lines.append(f"held at the end (not dropped, thumb + another tip in contact): all {rate(rows, 'held_end')}")
     for x in (15, 25):
         lines.append(f"  X = {x}: all {rate(rows, f'success_X{x}')}; static_feasible {rate(F, f'success_X{x}')}")
     lines.append(f"  strict (rules 2, 3 on every step, X = 20): all {rate(rows, 'success_strict_X20')}")
@@ -108,13 +109,15 @@ def main():
     ap.add_argument("--vecnorm")
     ap.add_argument("--scale", type=float, default=0.15)
     ap.add_argument("--n", type=int)
+    ap.add_argument("--stageb", default=None, help='Stage B PREVIEW, e.g. \'{"drop": true}\' or \'{"push": 1.0}\'')
     ap.add_argument("--lower-speed", type=float, default=0.04, help="D3: 0.04 m/s (definition); 0.02 for the D3 check")
     ap.add_argument("--workers", type=int, default=int(os.environ.get("ORCA_WORKERS", 6)))
     a = ap.parse_args()
     base, n = {"selection": (100_000, 200), "test": (900_000, 500)}[a.split]
     seeds = [base + i for i in range(a.n or n)]
     args = dict(library=a.library, split=a.split, stage=a.stage, script=json.loads(a.script), policy=a.policy,
-                vecnorm=a.vecnorm, scale=a.scale, lower_speed=a.lower_speed)
+                vecnorm=a.vecnorm, scale=a.scale, lower_speed=a.lower_speed,
+                stageb=json.loads(a.stageb) if a.stageb else None)
     with Pool(a.workers, initializer=_init, initargs=(args,)) as pool:
         rows = pool.map(run_episode, seeds, chunksize=2)
     OUT.mkdir(exist_ok=True)
@@ -124,7 +127,7 @@ def main():
         w.writeheader()
         w.writerows(rows)
     hdr = (f"Stage A eval '{a.tag}': split {a.split} ({len(seeds)} seeds from {base}), stage {a.stage}, library {a.library}, "
-           f"lowering {a.lower_speed * 100:g} cm/s, script {json.dumps(a.script and json.loads(a.script))}, policy {a.policy or 'none (scripted only)'}")
+           f"lowering {a.lower_speed * 100:g} cm/s, stage B preview {a.stageb}, script {json.dumps(a.script and json.loads(a.script))}, policy {a.policy or 'none (scripted only)'}")
     txt = summarize(rows, hdr)
     (OUT / f"stageA_eval_{a.tag}.txt").write_text(txt + "\n")
     print(txt)

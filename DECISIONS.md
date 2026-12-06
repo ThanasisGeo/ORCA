@@ -464,8 +464,9 @@ r ≥ 1.3; object-scaled only if it lowers the median final pad angle by ≥ 5°
   the five variants are within noise of each other (83.0–84.5%; R9).
 
 **Pilot compute.** One Stage A worker measured 2.15 GB at start-up and 1.4 GB after. 12
-workers plus the main process exceed 20 GB, so the pilot uses **10 workers** (D2 memory limit
-over D2's 12-worker standard), started 6 s apart.
+workers plus the main process exceed 20 GB, and 10 workers left only 5 GB free (killed by the
+watchdog), so the pilot uses **8 workers** (D2 memory limit over D2's 12-worker standard),
+started 6 s apart.
 
 ## D16. Phase 3 pilot: residual PPO on Stage A (PROPOSED-PILOT, 2026-12-06; exploratory, not a reported result)
 
@@ -490,7 +491,7 @@ stopping rules).
 **Setup:** 16-d residual, ±0.15 rad (D11a); mean output layer initialised to zero; 111-d
 observation (D11), normalised (VecNormalize, clip 10; rewards normalised too); object range
 **A0**; training seed 0. PPO: MLP 256-256, log-std init −1, n_steps 400 per worker, batch
-2,400, 5 epochs, lr 3e-4, γ 0.99, GAE λ 0.95, clip 0.2. **10 workers** (D17: memory).
+2,400, 5 epochs, lr 3e-4, γ 0.99, GAE λ 0.95, clip 0.2. **8 workers** (memory; see below).
 At most **20M steps**.
 
 **Evaluation:** every 1M steps, deterministic, **100 selection seeds** (100000–100099), in
@@ -501,7 +502,11 @@ are never used.
 one retry); at 5M, > 10 pp below the scripted baseline → FALLBACK 3B (±0.075 rad, lr 1e-4);
 after 8M, no improvement over 3 evaluations → stop; 3 evaluations in a row ≥ 90% → stop.
 
-**Throughput and expected runtime:** THROUGHPUT_PLACEHOLDER
+**Throughput and expected runtime (measured 2026-12-06, R10.1):** 1,402 PPO steps/s with 3
+workers. A worker settles at 1.3 GB (2.16 GB at start-up); main process and overhead 1.4 GB.
+A 10-worker start was killed by the memory watchdog at 61 s (5 GB free: other programs on
+the PC hold about 10 GB). **The pilot uses 8 workers** (about 12 GB). Expected about 3,500
+steps/s, so 20M steps ≈ 1.6 h of training plus about 15 min of evaluations.
 
 ## D14. Stage C palm-up grasp cache (PROPOSED, 2026-12-05, Michalis)
 

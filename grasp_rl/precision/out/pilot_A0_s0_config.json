@@ -1,0 +1,33 @@
+{
+ "name": "pilot_A0_s0",
+ "steps": 20000000,
+ "scale": 0.15,
+ "lr": 0.0003,
+ "workers": 8,
+ "stage": "A0",
+ "baseline": 0.845,
+ "baseline_ci": [
+  0.788,
+  0.889
+ ],
+ "script": "{\"backoff\": 0.15}",
+ "init": null,
+ "throughput": false,
+ "ppo": {
+  "n_steps": 400,
+  "batch_size": 2400,
+  "n_epochs": 5,
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "clip_range": 0.2,
+  "ent_coef": 0.0,
+  "learning_rate": 0.0003,
+  "policy_kwargs": {
+   "net_arch": [
+    256,
+    256
+   ],
+   "log_std_init": -1.0
+  }
+ }
+}

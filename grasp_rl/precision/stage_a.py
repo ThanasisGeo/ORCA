@@ -69,7 +69,7 @@ class StageAEnv(gym.Env):
 
     def __init__(self, library: str = "library_stageA.json", split: str = "train", stage: str = "A0",
                  residual_scale: float = 0.15, script: dict | None = None, reward: dict | None = None,
-                 render_mode: str | None = None, lower_speed: float = 0.04):
+                 render_mode: str | None = None, lower_speed: float = 0.04, stageb: dict | None = None):
         from orca_sim import OrcaHandGrasp
 
         self.inner = OrcaHandGrasp(side="left", motor_force_limit=CAP, wrist="locked", tip_collision="pad",
@@ -124,6 +124,10 @@ class StageAEnv(gym.Env):
         self.entry = None
         # D3 timeline; lower_speed 0.04 m/s is the definition, 0.02 the D3 check (the hold window moves later)
         self.lower_speed = lower_speed
+        # Stage B PREVIEW (overnight step 4a; Stage B is not defined yet): {"drop": True} removes the table at 1.5 s
+        # instead of lowering it; {"push": F} pushes the cube with F newtons for 0.1 s at 3.0 s (hold window),
+        # horizontal direction drawn from the episode RNG.
+        self.stageb = dict(stageb or {})
         self.lower_end = LOWER_START + int(round(LOWER_DEPTH / lower_speed / DT))
         self.hold0 = self.lower_end
         self.ep_steps = self.hold0 + (EP_STEPS - HOLD0)
@@ -228,6 +232,8 @@ class StageAEnv(gym.Env):
         self.prev_res = np.zeros(16, dtype=np.float32)
         self.R_palm = d.xmat[e._palm_body].reshape(3, 3).copy()      # fixed (locked wrist)
         self.p_palm = d.xpos[e._palm_body].copy()
+        ang = float(self.np_random.uniform(0, 2 * np.pi))
+        self.push_dir = np.array([np.cos(ang), np.sin(ang), 0.0])
         self._metrics_init()
         self._contacts()
         return self._obs(), {}
@@ -240,7 +246,12 @@ class StageAEnv(gym.Env):
         for _ in range(5):
             k = self.t * 5 + _ + 1                      # physics step count
             depth = np.clip((k * 0.002 - LOWER_START * DT) * self.lower_speed, 0.0, LOWER_DEPTH)
+            if self.stageb.get("drop") and k * 0.002 > LOWER_START * DT:
+                depth = 0.5
             d.mocap_pos[e._table_mocap] = e._table_home - [0, 0, depth]
+            if self.stageb.get("push"):
+                on = 300 <= self.t < 310
+                d.xfrc_applied[e._obj_body, :3] = self.stageb["push"] * self.push_dir if on else 0.0
             mujoco.mj_step(m, d)
         self.t += 1
         c = self._contacts()
@@ -465,6 +476,7 @@ class StageAEnv(gym.Env):
         else:
             phase = "hold"
         out["failure_phase"] = phase
+        out["held_end"] = bool(not terminated and S and S[-1]["rule2"])
         if H:   # which D6 rule failed (hold window)
             out["rule1_ok"] = bool(all(s["lifted"] for s in H))
             out["rule2_frac"] = float(np.mean([s["rule2"] for s in H]))

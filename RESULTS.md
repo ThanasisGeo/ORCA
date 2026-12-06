@@ -817,3 +817,48 @@ No significant difference: D3's hypothesis that 4 cm/s is quasi-static is not co
   - slip: 0.77 mm [0.49, 1.07]; rotation over the hold: 2.2° [1.3, 3.6]; drift: 0.31 mm.
   - time to grasp: 0.91 s; time to lift (bottom 2 cm above the table): 2.02 s.
 - **Go/no-go (D13): ≥ 30% → GO.** On to the Phase 3 pilot (D16).
+
+## R10. Phase 3 pilot: residual PPO on Stage A (2026-12-06, overnight STEP 3; PILOT, not a reported result)
+
+### R10.1 Throughput and memory
+
+`train_a.py --throughput`: Stage A env (D12 settings, pad mesh, Python contact metrics every
+env step), PPO as in D16.
+
+| Workers | PPO steps/s | Memory |
+|---|---|---|
+| 3 | **1,402** | 5.35 GB total (7 processes); each worker 1.3 GB steady, 2.16 GB peak at start-up |
+| 10 | — | **killed by the memory watchdog at 61 s** (5 GB free) |
+
+- A Stage A worker uses about 1.3 GB, against the old power-grasp env's ~1.2 GB (R0), but
+  the PC has only about 20 GB available, so 10 workers do not fit. The pilot uses 8.
+- For comparison, R0 measured about 4,600 PPO steps/s with 12 workers on the old env.
+
+### R10.2 Pilot run `pilot_A0_s0` (PILOT: exploratory, selection seeds only, not a reported result)
+
+**Code:** ORCA commit **`COMMIT_R10`** (the pilot ran on the code of `f113baf` plus the
+worker-import fix and the memory changes in this commit), `orca_sim` `eee91be`.
+- Config D16; script V2 (D17); object range A0; training seed 0; **8 workers**.
+- Run folder `grasp_rl/runs_a/pilot_A0_s0/` (git-ignored). Log and config copied to
+  `precision/out/pilot_A0_s0_{log,config}.json`.
+
+| Steps | Selection success (100 seeds) | Wilson 95% CI | Over static_feasible | Failure phases | r, median | Wall |
+|---|---|---|---|---|---|---|
+| 0 (= script) | 87/100 | 79.0–92.2% | 88.8% (98) | hold 11, approach 2 | 8.14 | 04:51 |
+| 1M | 97/100 | 91.5–99.0% | 99.0% | hold 1, approach 2 | 5.51 | 04:59 |
+| 2M | 98/100 | 93.0–99.4% | **100%** | approach 2 | **2.28** | 05:08 |
+| 3M | 98/100 | 93.0–99.4% | 100% | approach 2 | 2.54 | 05:17 |
+
+- **Step-0 check passed:** 87/100 lies inside the scripted baseline's CI (78.8–88.9%), so
+  the zero-initialised residual reproduces the script.
+- **Stopped at 3M steps** by the rule "3 evaluations in a row ≥ 90%". Training wall time
+  25.7 min (about 2,200 steps/s with 8 workers, including 4 evaluations of ~50 s).
+- **Final: best checkpoint (3M) on all 200 selection seeds: 192/200 = 96.0%** (95% CI
+  92.3–98.0%). Over static_feasible episodes: **190/190 = 100%**. Scripted V2 on the same
+  seeds: 169/200 = 84.5%.
+- **All 8 failures are the placements with no pose at all** (the library found none, even
+  at 60°); the hand never closes, so the residual cannot help. The residual removed every
+  rule-3 (non-precision) failure of the script and brought the grip ratio from r ≈ 8 into
+  D6's band (median 2.5).
+- *Caveats:* one training seed; selection seeds were used both for the stopping rule and
+  for this number; object range A0 only. Not a test-seed result.
