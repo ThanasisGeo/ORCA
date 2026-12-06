@@ -1342,6 +1342,48 @@ Selection success (200 seeds), new rule [old rule]:
 seeds (thumb base: still −1 per step; fingertip beyond 20 mm: no longer penalised, −357 → 0 on seed 100002).
 `rule3="x20"` still reproduces D19 bit-identically (102,400-step trace, 64/64 rows, final parameters).
 
+## R16. Robustness check: script vs policy under sim-to-real errors (D23; 2026-12-06)
+
+**Code:** `precision/robust_check.sh`, `precision/robust_report.py` → `out/stageA_robust_report.txt`; CSVs
+`out/stageA_eval_rob_<condition>_<script|s0|s1|s2>.csv`. 500 A2 test seeds, amended D6 (headline), script V2 and the
+chosen D19 checkpoints (1M, seeds 0–2). Perturbations drawn per test seed from a separate RNG, so every condition is
+paired with nominal and script with policy. Nominal episodes unchanged by the new code (two evaluations re-run: every
+column identical except the logged `rterm_nonprec`, which changed with the D16 amendment). Policy = pooled over the 3
+seeds (1500 episodes). McNemar = exact, script vs each policy seed (only script / only policy).
+
+| Condition | Script | Δ | Policy (pooled) | Δ | per seed | McNemar s0 / s1 / s2 |
+|---|---|---|---|---|---|---|
+| none | 91.2% (88.4–93.4) | – | 96.3% (95.2–97.1) | – | 481 / 482 / 481 | 0/25, 1/27, 0/25 (p ≤ 2e-7) |
+| pose 2 mm / 2° | 91.0% | −0.2 | 95.6% | −0.7 | 474 / 480 / 480 | 5/24, 2/27, 1/26 (p ≤ 5e-4) |
+| pose 4 mm / 5° | 88.6% | −2.6 | 94.3% | −1.9 | 461 / 475 / 479 | 16/34 (p 0.02), 6/38, 2/38 |
+| pose 6 mm / 8° | 84.4% (81.0–87.3) | −6.8 | 89.9% (88.3–91.4) | −6.3 | 426 / 460 / 463 | **48/52 (p 0.8)**, 18/56, 10/51 |
+| joint-target noise 0.02 rad | **83.0%** (79.5–86.0) | **−8.2** | 94.3% (93.0–95.4) | −1.9 | 474 / 471 / 470 | 5/64, 8/64, 3/58 (p ≤ 6e-12) |
+| joint-target noise 0.05 rad | **32.2%** (28.3–36.4) | **−59.0** | **57.4%** (54.9–59.9) | −38.9 | 284 / 302 / 275 | 23/146, 34/175, 31/145 (p ≤ 8e-19) |
+| delay 10 ms | 91.2% | 0.0 | 96.1% | −0.2 | 480 / 480 / 481 | 0/24, 3/27, 0/25 |
+| delay 20 ms | 91.2% | 0.0 | 93.6% | −2.7 | 472 / **454** / 478 | 6/22, **25/23 (p 0.9)**, 0/22 |
+| mass/μ ±20% (policy observes the drawn value) | 91.6% | +0.4 | 96.2% | −0.1 | 481 / 482 / 480 | 0/23, 1/25, 1/23 |
+| mass/μ ±40% | 91.2% | 0.0 | 95.7% | −0.5 | 480 / 479 / 477 | 0/24, 2/25, 1/22 |
+| tip-force noise 0.1 N (policy only) | (91.2%) | – | 94.0% | −2.3 | 470 / 473 / 467 | 1/15, 1/18, 2/13 |
+| tip-force noise 0.3 N (policy only) | (91.2%) | – | 93.9% | −2.3 | 471 / 473 / 465 | 0/15, 1/18, 2/11 |
+
+Held to the end (not dropped, thumb + tip) under noise 0.05 rad: script 63%, policy 84%.
+
+**Findings:**
+- **Actuator noise is where the script is fragile and the policy is not:** at 0.02 rad the script loses 8 points and
+  the policy 2; at 0.05 rad both collapse, but the policy keeps about 1.8× as many episodes (57% vs 32%) and holds
+  far more cubes to the end (84% vs 63%). Here the closed loop clearly pays. The hypothesis "the script degrades
+  faster under actuator noise" is supported.
+- **Pose error hurts both about equally** (6 mm / 8°: −6.8 vs −6.3 points); the policy's lead stays about 5 points
+  but becomes not significant for seed 0. The hypothesis "the script degrades faster under pose error" is **not**
+  supported: the residual (±0.15 rad on the planned grasp) does not re-plan. *Hypothesis:* limited authority
+  (see the saturation measurement, R17).
+- **Delay does not affect the script at all** (it is open loop, so a delay only shifts the same trajectory). The
+  policy loses up to 2.7 points at 20 ms; seed 1 loses its whole lead (454, McNemar 25/23).
+- **Wrong mass/μ in the observation barely matters** (≤ 0.5 points at ±40%): the policy does not rely on them
+  much. Observation noise on the tip forces costs the policy 2.3 points, independent of the level (0.1 or 0.3 N).
+- Overall the policy keeps a lead over the script in 10 of 11 conditions (pooled), and its lead **grows** under
+  actuator noise. The weak spots are pose error and delay, which Stage B randomisation should target.
+
 ## R15. Speed without changing the config (2026-12-06; item 5, approved test, about 50 min; no training job running)
 
 **Code:** `train_a.py --bench/--profile/--trace/--pin-main/--pin-workers/--torch-threads`; `light_worker.py` profiling
