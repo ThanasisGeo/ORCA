@@ -38,8 +38,20 @@ RUNS = Path(__file__).resolve().parents[1] / "runs_a"
 _HERE = str(Path(__file__).resolve().parent)
 
 
-def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", script=None, delay=0.0, mjb=False):
+def _cpus(spec):
+    out = set()
+    for part in spec.split(","):
+        lo, _, hi = part.partition("-")
+        out |= set(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def make(split="train", stage="A0", scale=0.15, library="library_stageA.json", script=None, delay=0.0, mjb=False,
+         pin=None):
     def _f():
+        if pin:
+            import os as _o
+            _o.sched_setaffinity(0, _cpus(pin))
         time.sleep(delay)          # stagger start-up: each worker peaks at 2.15 GB while building the model (XML)
         import sys as _s
         _s.path.insert(0, str(Path(__file__).resolve().parent) if "__file__" in globals() else _HERE)
@@ -91,6 +103,9 @@ def main():
     ap.add_argument("--no-mjb", action="store_true", help="build the scene from XML in every process")
     ap.add_argument("--start-method", default="forkserver")
     ap.add_argument("--torch-threads", type=int, default=2, help="torch threads in the main process")
+    ap.add_argument("--pin-main", help="CPU list for the trainer process, e.g. 0-1 (speed test only)")
+    ap.add_argument("--pin-workers", help="CPU list for the env workers, e.g. 2-11 (speed test only)")
+    ap.add_argument("--profile", action="store_true", help="with --bench: time breakdown (needs light workers)")
     ap.add_argument("--bench", type=float, default=0, help="throughput bench: train for this many seconds, no evals")
     ap.add_argument("--trace", type=int, default=0, help="determinism trace: train this many steps, no evals, "
                                                           "write per-update losses, returns and VecNormalize stats")
@@ -104,6 +119,8 @@ def main():
     from stable_baselines3.common.callbacks import BaseCallback
     from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
 
+    if a.pin_main:
+        os.sched_setaffinity(0, _cpus(a.pin_main))
     torch.set_num_threads(a.torch_threads)
     script = json.loads(a.script)
     stages = a.curriculum.split(",") if a.curriculum else [a.stage]
@@ -126,8 +143,35 @@ def main():
     cfg.update(light_workers=not a.no_light_workers, mjb=mjb or None, mjb_key=key_of(mjb) if mjb else None,
                torch_threads=a.torch_threads, start_method=a.start_method)
     (run / "config.json").write_text(json.dumps(cfg, indent=1))
-    venv = VecCls([make("train", a.stage, a.scale, script=script, delay=a.stagger * i, mjb=mjb)
+    if a.profile:
+        os.environ["ORCA_PROFILE"] = "1"           # inherited by the workers
+    venv = VecCls([make("train", a.stage, a.scale, script=script, delay=a.stagger * i, mjb=mjb, pin=a.pin_workers)
                    for i in range(a.workers)], start_method=a.start_method)
+    prof = None
+    if a.profile:
+        from stable_baselines3.common.vec_env import VecEnvWrapper
+
+        class ProfVec(VecEnvWrapper):
+            def __init__(self, v):
+                super().__init__(v)
+                self.S, self.B, self.M = [], [], []
+
+            def reset(self):
+                return self.venv.reset()
+
+            def step_async(self, actions):
+                self.t0 = time.perf_counter()
+                self.venv.step_async(actions)
+
+            def step_wait(self):
+                out = self.venv.step_wait()
+                self.S.append(time.perf_counter() - self.t0)
+                busy = [i["_prof"][0] for i in out[3]]
+                self.B.append(max(busy))
+                self.M.append(sum(busy) / len(busy))
+                return out
+
+        venv = prof = ProfVec(venv)
     venv.seed(1000 * a.seed)       # worker i: 1000*seed + i, so the 3 runs never share an env RNG stream (D19)
     venv = VecMonitor(venv)
     vn = VecNormalize(venv, norm_obs=True, norm_reward=True, gamma=0.99, clip_obs=10.0)
@@ -192,13 +236,37 @@ def main():
         rollout = 400 * a.workers
         t_start = time.time()
         model.learn(total_timesteps=rollout * 2, reset_num_timesteps=False)       # warm-up
+        rollout_t, train_t = [0.0], [0.0]
+
+        class Times(BaseCallback):
+            def _on_rollout_start(self):
+                self.tr = time.perf_counter()
+                if hasattr(self, "te"):
+                    train_t[0] += self.tr - self.te
+
+            def _on_rollout_end(self):
+                self.te = time.perf_counter()
+                rollout_t[0] += self.te - self.tr
+
+            def _on_step(self):
+                return True
+        tcb = Times()
+        if prof is not None:
+            prof.S, prof.B, prof.M = [], [], []
         t0, s0 = time.time(), model.num_timesteps
         marks = []
         while time.time() - t0 < a.bench:
-            model.learn(total_timesteps=rollout * 5, reset_num_timesteps=False)
+            model.learn(total_timesteps=rollout * 5, reset_num_timesteps=False, callback=tcb)
+            if hasattr(tcb, "te"):
+                train_t[0] += time.perf_counter() - tcb.te      # the last update of this learn() call
+                del tcb.te
             marks.append((time.time(), model.num_timesteps))
             print(json.dumps(dict(t=time.strftime("%H:%M:%S"), steps=model.num_timesteps - s0,
                                   sps=(model.num_timesteps - s0) / (time.time() - t0))), flush=True)
+        if prof is not None:
+            res_p = dict(prof_steps=len(prof.S), step_wall=sum(prof.S), sim_mean=sum(prof.M), sim_max=sum(prof.B),
+                         rollout_wall=rollout_t[0], train_wall=train_t[0])
+            print("PROFILE " + json.dumps(res_p), flush=True)
         res = dict(workers=a.workers, torch_threads=a.torch_threads, bench_s=time.time() - t0,
                    steps=model.num_timesteps - s0, sps=(model.num_timesteps - s0) / (time.time() - t0),
                    t_start=t_start, t0=t0, t_end=time.time(), marks=marks)

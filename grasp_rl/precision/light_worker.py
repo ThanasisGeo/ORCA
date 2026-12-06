@@ -9,6 +9,8 @@ is_wrapped live there), which pulls in torch.
 from __future__ import annotations
 
 import multiprocessing as mp
+import os
+import time
 from typing import Any
 
 import cloudpickle
@@ -41,16 +43,23 @@ def worker(remote: mp.connection.Connection, parent_remote: mp.connection.Connec
     parent_remote.close()
     env = env_fn_wrapper.var()          # gymnasium env (SB3's _patch_env is a no-op for these)
     reset_info: dict[str, Any] | None = {}
+    prof = os.environ.get("ORCA_PROFILE") == "1"    # profiling only: adds info["_prof"] = (busy s, idle s)
+    t_idle0 = time.perf_counter()
     while True:
         try:
             cmd, data = remote.recv()
             if cmd == "step":
+                t0 = time.perf_counter()
                 observation, reward, terminated, truncated, info = env.step(data)
                 done = terminated or truncated
                 info["TimeLimit.truncated"] = truncated and not terminated
                 if done:
                     info["terminal_observation"] = observation
                     observation, reset_info = env.reset()
+                if prof:
+                    t1 = time.perf_counter()
+                    info["_prof"] = (t1 - t0, t0 - t_idle0)
+                    t_idle0 = t1
                 remote.send((observation, reward, done, info, reset_info))
             elif cmd == "reset":
                 maybe_options = {"options": data[1]} if data[1] else {}

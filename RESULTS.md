@@ -1177,3 +1177,120 @@ final policy-parameter hash). Config D19 (8 workers, seed 0, torch 2 threads, A2
   reproducible from run to run with the same seed on this PC (CPU, torch 2 threads).
 - Also checked: the reward-term logging added to `stage_a.py` (per-episode sums `rterm_*` in the episode metrics)
   leaves episodes bit-identical: same per-step observation and reward hashes on 10 seeds, script and seed-0 policy.
+
+### R13.3 Why later checkpoints are worse: failures and r by mass × μ, reward terms (2026-12-06)
+
+**Code:** `eval_a.py` re-runs of each seed's **1M and 6M** checkpoints on the 200 A2 selection seeds, with the
+per-episode reward-term sums added to `stage_a.py` (episodes bit-identical, R14b); out/`stageA_eval_rt_s<seed>_<steps>.csv`.
+**Success counts reproduce R13.2 exactly** (191/183, 191/181, 192/184). Terciles over the 200 selection objects:
+mass 67 / 107 g, μ 0.73 / 0.97. Pooled over the 3 seeds (600 episodes per checkpoint).
+
+**Failure rate, excluding the 8 no-pose placements** (24 episodes; they fail at both checkpoints); n per cell 42–87:
+
+| Mass \ μ | 1M: low μ | mid | high | 6M: low μ | mid | high |
+|---|---|---|---|---|---|---|
+| low mass | 0.0% | 0.0% | 3.5% | **17.5%** (10/57) | 3.4% | 1.8% |
+| mid mass | 0.0% | 0.0% | 0.0% | 7.6% (5/66) | 3.0% | 1.5% |
+| high mass | 0.0% | 0.0% | 0.0% | 5.8% (4/69) | 0.0% | 3.0% |
+
+**Median r over the hold:**
+
+| Mass \ μ | 1M: low μ | mid | high | 6M: low μ | mid | high |
+|---|---|---|---|---|---|---|
+| low mass | 4.71 | 7.60 | 9.54 | 1.59 | 2.03 | 2.57 |
+| mid mass | 3.02 | 4.52 | 6.33 | 1.54 | 1.63 | 2.08 |
+| high mass | 2.42 | 3.38 | 4.34 | 1.49 | 1.58 | 1.65 |
+
+- At 1M the policy grips well above the band for light or high-μ cubes (r up to 9.5); 77% of episodes have r > 3.
+  At 6M the grip is in or near the band everywhere (78% in 1.3–3; 12.5% below 1.3).
+- **The 6M failures are mostly D6 rule 3** (non-precision contact ≥ 95%: 26 of 34 hold failures; rule 2: 8; none
+  dropped, none over F_max). They concentrate in **light, low-μ cubes** (17.5%), not heavy ones. *Hypothesis:* at
+  r ≈ 1.5 the cube shifts in the pinch until a non-fingertip part touches it. The earlier hypothesis ("low-μ A2
+  cubes slip and drop") is only half right: it is low μ, but light cubes and rule 3, not drops.
+
+**Reward terms, mean per episode (sum over the episode), pooled:**
+
+| Term | 1M | 6M | Change |
+|---|---|---|---|
+| hold | +187.4 | +195.8 | +8.4 |
+| tip_contact | +64.4 | +65.2 | +0.8 |
+| nonprec | −2.7 | −10.1 | −7.4 |
+| **force_band** | **−56.4** | **−7.2** | **+49.2** |
+| slip | −1.1 | −2.7 | −1.6 |
+| spin | −3.9 | −6.6 | −2.6 |
+| action_rate | −0.3 | −1.2 | −0.9 |
+| drop | −0.8 | −0.8 | 0 (the no-pose placements) |
+| success | +19.1 | +18.3 | −0.9 |
+| **total** | **+205.8** | **+250.8** | **+45.0** |
+
+- **The reward rises by 45 per episode while D6 success falls** (95.5% → about 91%). Almost all of the gain is the
+  force-band term (+49): the policy is paid more for gripping inside the band than it loses through the extra
+  failures (success bonus +20 once per episode; nonprec −1 per step for a few steps).
+- Per seed the band term goes −51 / −55 / −63 at 1M to −8 / −4 / −9 at 6M.
+- *Hypothesis:* the reward is misaligned with D6 because of the term weights. A band penalty summed over about 250
+  hold steps outweighs a one-off success bonus of 20. Input for D20/D21 and for whether the band term stays in Stage B.
+
+## R15. Speed without changing the config (2026-12-06; item 5, approved test, about 50 min; no training job running)
+
+**Code:** `train_a.py --bench/--profile/--trace/--pin-main/--pin-workers/--torch-threads`; `light_worker.py` profiling
+(only with `ORCA_PROFILE=1`). D19 config (8 workers, A2, script V2), light workers + .mjb (D2 amendment).
+Intel Core Ultra 7 155H: 6 P-cores with SMT (CPUs 0–11, 4.5–4.8 GHz), 8 E-cores (12–19, 3.8 GHz), 2 LP-E cores
+(20–21). Temperatures from the `TCPU` and `x86_pkg_temp` thermal zones.
+
+**a. Profile of one 8-worker job** (90 s, 2,239 PPO steps/s, 92.9 s wall):
+
+| Share of wall time | s | % |
+|---|---|---|
+| simulation (mean worker busy time per step) | 33.3 | 36% |
+| workers waiting for the slowest worker each step | 20.0 | 22% |
+| communication between processes (pipes, pickling) | 13.7 | 15% |
+| main process during rollouts (policy forward, VecNormalize, buffer, monitor) | 15.3 | 16% |
+| PPO update (workers idle) | 10.6 | 11% |
+
+**b. Torch threads and pinning, one job, 90 s each:**
+
+| Option | PPO steps/s |
+|---|---|
+| torch 2 threads, unpinned (D19) | **2,239** |
+| torch 1 thread | 2,207 |
+| torch 4 threads | 2,091 |
+| everything on the P-cores (0–11) | 2,226 |
+| trainer 0–1, workers 2–11 (P-cores) | 2,121 |
+| trainer 0–3 (P), workers 12–19 (E-cores) | 2,187 |
+| torch 1 thread, trainer 0, workers 2–11 | 2,165 |
+
+No option beats the D19 setting (spread about 7%, within run-to-run noise).
+
+**c. Jobs side by side** (each job 8 workers, torch 2 threads, its own seed; `bench` windows of 600 s for three jobs
+and 420 s for two; sysmon every 5 s, first sixth dropped):
+
+| Jobs | PPO steps/s per job | Total | vs one job | CPU busy | TCPU | P-core clock | Job memory (all) | Min free |
+|---|---|---|---|---|---|---|---|---|
+| 1 (b, 90 s, started cool) | 2,239 | 2,239 | 1.00× | – | – | – | 3.6 GB | 14 GB |
+| 2 (trace pair, 100k steps) | ≈ 1,600 | ≈ 3,140 | ≈ 1.40× | – | – | – | 7.1 GB | 9 GB |
+| 2 (bench, 420 s; started 60 s after the 3-job run, hot) | 1,375 | 2,750 | 1.23× | 43% | **100 °C** | 2.56 GHz (min 1.48) | 7.0 GB | 9.9 GB |
+| 3 (bench, 600 s) | 1,333 | **3,998** | **1.79×** | 64% | **100 °C** (pkg 103) | 2.66 GHz (min 2.07) | 10.4 GB | 6.2 GB |
+
+- **The CPU runs at its thermal limit (100 °C) with two or three jobs**, and the P-cores drop from 4.5–4.8 GHz to
+  about 2.6 GHz. **Throughput is thermally limited.**
+- The runs are **not thermally matched**: the single job ran 90 s from cool; the 2-job bench started hot right after
+  the 3-job run. So the 2-vs-3 comparison is biased against two jobs. The 2-job trace pair (1.40×) was shorter and
+  cooler.
+- Three jobs use 3 × (8 + 2) = 30 threads, two jobs 20, against D2's 18.
+
+**d. Identical results** (same seed 0, 102,400 steps, all trace rows and final parameters vs the reference run with
+torch 2 threads, alone):
+
+| Option | Identical? |
+|---|---|
+| new setup, again (R14b) | yes |
+| pinned (trainer 0–1, workers 2–11) | **yes** |
+| next to a second training job (item 2) | **yes** (63 s instead of 44 s) |
+| torch 1 thread | **no**: first differs at the first PPO update (step 3,200), in the losses (e.g. loss 0.7221040726 vs 0.7221038938) |
+| torch 4 threads | **no**: same place (value loss, approx_kl) |
+
+- The torch thread count changes the order of floating-point sums in the PPO update, so the runs diverge from the
+  first update. Pinning and other jobs do not. **For results identical to the D19 config, each job must use torch
+  2 threads.**
+- Three jobs side by side were not traced. The same mechanism applies (results depend on the seed and the torch
+  thread count, not on timing), but it was not measured.
