@@ -893,3 +893,23 @@ fail in every condition.
 - *Hypothesis, not tested:* Stage B will need perturbations during training, or a higher
   force band, if push robustness matters. D6's band (r 1.3–3) and robustness pull in
   opposite directions.
+
+### R10.3 A1 continuation `pilot_A1_from3M` (PILOT, overnight step 4b)
+
+**Code:** ORCA commit **`COMMIT_R10_3`**. From `pilot_A0_s0/model_3000000` (and its
+observation statistics); object range **A1** (20–150 g, μ 0.6–1.2); same D16 config, 8
+workers; at most 10M steps; same evaluation and stopping rules, on A1 selection seeds
+(steps counted from the start of the continuation). Scripted V2 on A1, 200 selection seeds:
+**171/200 = 85.5%** (95% CI 80.0–89.7%).
+
+| Continuation steps | A1 selection success (100 seeds) | Wilson 95% CI | Failure phases | r, median |
+|---|---|---|---|---|
+| 0 (the A0 checkpoint) | 98/100 | 93.0–99.4% | approach 2 | 2.17 |
+| 1M | 98/100 | 93.0–99.4% | approach 2 | 1.98 |
+| 2M | 94/100 | 88–97% | hold 4, approach 2 | 2.27 |
+
+- Stopped at 2M by "3 evaluations in a row ≥ 90%" (20 min).
+- **Final: best checkpoint (1M) on all 200 A1 selection seeds: 192/200 = 96.0%** (95% CI
+  92.3–98.0%); over static_feasible 100%. All 8 failures are the placements without a pose.
+- **The A0 checkpoint already handled A1 objects** (98/100 before any A1 training); the
+  continuation did not measurably change it.
