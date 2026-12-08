@@ -1,0 +1,12 @@
+Multi-Object Eval 'curr_tilt_s0_M3' | stage=M3 | split=test (n=240) | policy=runs_multi/multi_curr_tilt_s0/best_model.zip
+shape                  D6 success        95% CI    held  r_med   slip    rot  failures
+cube                28/30   93.3% ( 79%- 98%) 100.0%   5.49   0.69    2.9  hold:1, closure:1
+cylinder_lying      25/30   83.3% ( 66%- 93%)  93.3%   6.84   0.80    2.1  hold:3, closure:2
+cylinder_upright    20/30   66.7% ( 49%- 81%)  86.7%   4.36   1.05    2.8  hold:6, closure:4
+flat_box            28/30   93.3% ( 79%- 98%) 100.0%   5.75   0.53    2.1  closure:2
+narrow_box          26/30   86.7% ( 70%- 95%) 100.0%   5.07   0.84    3.0  hold:3, closure:1
+rect_bar            29/30   96.7% ( 83%- 99%) 100.0%   5.48   0.79    2.5  hold:1
+small_cube          30/30  100.0% ( 89%-100%) 100.0%   3.69   0.77    2.0  none
+sphere              30/30  100.0% ( 89%-100%) 100.0%   5.97   0.79    2.7  none
+--------------------------------------------------------------------------------------------
+ALL SHAPES         216/240  90.0% ( 86%- 93%)  97.5%   5.31   0.78    2.5  hold:14, closure:10

@@ -1,0 +1,8 @@
+Multi-Object Eval 'curr_tilt_s0_UNSEEN' | stage=UNSEEN | split=test (n=120) | policy=runs_multi/multi_curr_tilt_s0/best_model.zip
+shape                  D6 success        95% CI    held  r_med   slip    rot  failures
+capsule_lying       26/30   86.7% ( 70%- 95%) 100.0%   7.38   0.60    1.8  hold:4
+ellipsoid           30/30  100.0% ( 89%-100%) 100.0%   3.69   0.88    3.0  none
+extra_narrow        27/30   90.0% ( 74%- 97%)  96.7%   4.61   1.03    2.2  closure:3
+thin_flat           27/30   90.0% ( 74%- 97%)  96.7%   5.70   0.51    1.9  hold:3
+--------------------------------------------------------------------------------------------
+ALL SHAPES         110/120  91.7% ( 85%- 95%)  98.3%   5.11   0.69    2.2  hold:7, closure:3

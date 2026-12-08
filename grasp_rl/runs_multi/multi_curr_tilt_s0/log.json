@@ -1,0 +1,335 @@
+{
+  "config": {
+    "name": "multi_curr_tilt_s0",
+    "steps": 6000000,
+    "workers": 6,
+    "scale": 0.25,
+    "lr": 0.0003,
+    "seed": 0,
+    "torch_threads": 2,
+    "curriculum": "M0,M1,M2,M3",
+    "eval_freq": 500000,
+    "eval_n": 80,
+    "advance": 0.8,
+    "advance_new": 0.75,
+    "max_stage_steps": 2000000,
+    "stages": [
+      "M0",
+      "M1",
+      "M2",
+      "M3"
+    ],
+    "mjb": "/home/kostlaz/orca_team/ORCA/grasp_rl/precision/cache/grasp_left_locked_pad_92afda01bc597b07bd29.mjb",
+    "mjb_key": "92afda01bc597b07bd29"
+  },
+  "evals": [
+    {
+      "stage": "M0",
+      "n": 80,
+      "success": 0.95,
+      "ci": [
+        0.8784,
+        0.9804
+      ],
+      "new_success": 0.95,
+      "r_med": 7.7653477094738435,
+      "per_shape": {
+        "cube": 0.95
+      },
+      "steps": 0,
+      "wall_min": 0.58
+    },
+    {
+      "stage": "M1",
+      "n": 80,
+      "success": 0.775,
+      "ci": [
+        0.6721,
+        0.8527
+      ],
+      "new_success": 0.7833333333333333,
+      "r_med": 9.286512736204228,
+      "per_shape": {
+        "cube": 0.75,
+        "flat_box": 0.7,
+        "narrow_box": 0.75,
+        "rect_bar": 0.9
+      },
+      "steps": 501600,
+      "wall_min": 6.76
+    },
+    {
+      "stage": "M1",
+      "n": 80,
+      "success": 0.825,
+      "ci": [
+        0.7274,
+        0.8928
+      ],
+      "new_success": 0.85,
+      "r_med": 8.668160002484843,
+      "per_shape": {
+        "cube": 0.75,
+        "flat_box": 0.8,
+        "narrow_box": 0.85,
+        "rect_bar": 0.9
+      },
+      "steps": 1003200,
+      "wall_min": 12.79
+    },
+    {
+      "stage": "M2",
+      "n": 80,
+      "success": 0.8125,
+      "ci": [
+        0.7134,
+        0.8829
+      ],
+      "new_success": 0.75,
+      "r_med": 7.337368581000237,
+      "per_shape": {
+        "cube": 0.9231,
+        "cylinder_lying": 0.8571,
+        "cylinder_upright": 0.6429,
+        "flat_box": 0.8462,
+        "narrow_box": 0.9231,
+        "rect_bar": 0.6923
+      },
+      "steps": 1504800,
+      "wall_min": 18.3
+    },
+    {
+      "stage": "M3",
+      "n": 80,
+      "success": 0.725,
+      "ci": [
+        0.6186,
+        0.8108
+      ],
+      "new_success": 0.8,
+      "r_med": 4.646393881271686,
+      "per_shape": {
+        "cube": 1.0,
+        "cylinder_lying": 0.7,
+        "cylinder_upright": 0.4,
+        "flat_box": 0.9,
+        "narrow_box": 0.6,
+        "rect_bar": 0.6,
+        "small_cube": 1.0,
+        "sphere": 0.6
+      },
+      "steps": 2006400,
+      "wall_min": 23.81
+    },
+    {
+      "stage": "M3",
+      "n": 80,
+      "success": 0.8375,
+      "ci": [
+        0.7416,
+        0.9025
+      ],
+      "new_success": 0.85,
+      "r_med": 4.771392131982241,
+      "per_shape": {
+        "cube": 0.8,
+        "cylinder_lying": 0.8,
+        "cylinder_upright": 0.6,
+        "flat_box": 1.0,
+        "narrow_box": 0.8,
+        "rect_bar": 1.0,
+        "small_cube": 1.0,
+        "sphere": 0.7
+      },
+      "steps": 2508000,
+      "wall_min": 35.5
+    },
+    {
+      "stage": "M3",
+      "n": 80,
+      "success": 0.7625,
+      "ci": [
+        0.6586,
+        0.8424
+      ],
+      "new_success": 0.9,
+      "r_med": 4.611230271095984,
+      "per_shape": {
+        "cube": 0.6,
+        "cylinder_lying": 0.9,
+        "cylinder_upright": 0.4,
+        "flat_box": 0.7,
+        "narrow_box": 0.8,
+        "rect_bar": 0.9,
+        "small_cube": 1.0,
+        "sphere": 0.8
+      },
+      "steps": 3009600,
+      "wall_min": 41.18
+    },
+    {
+      "stage": "M3",
+      "n": 80,
+      "success": 0.825,
+      "ci": [
+        0.7274,
+        0.8928
+      ],
+      "new_success": 1.0,
+      "r_med": 4.460976247792022,
+      "per_shape": {
+        "cube": 0.8,
+        "cylinder_lying": 0.8,
+        "cylinder_upright": 0.4,
+        "flat_box": 0.9,
+        "narrow_box": 0.8,
+        "rect_bar": 0.9,
+        "small_cube": 1.0,
+        "sphere": 1.0
+      },
+      "steps": 3511200,
+      "wall_min": 47.18
+    },
+    {
+      "stage": "M3",
+      "n": 80,
+      "success": 0.8625,
+      "ci": [
+        0.7703,
+        0.9215
+      ],
+      "new_success": 0.95,
+      "r_med": 4.5810734221584894,
+      "per_shape": {
+        "cube": 0.9,
+        "cylinder_lying": 0.9,
+        "cylinder_upright": 0.6,
+        "flat_box": 0.9,
+        "narrow_box": 0.8,
+        "rect_bar": 0.9,
+        "small_cube": 1.0,
+        "sphere": 0.9
+      },
+      "steps": 4012800,
+      "wall_min": 53.02
+    },
+    {
+      "stage": "M3",
+      "n": 80,
+      "success": 0.8625,
+      "ci": [
+        0.7703,
+        0.9215
+      ],
+      "new_success": 0.85,
+      "r_med": 3.881006614344624,
+      "per_shape": {
+        "cube": 0.9,
+        "cylinder_lying": 0.9,
+        "cylinder_upright": 0.7,
+        "flat_box": 1.0,
+        "narrow_box": 0.8,
+        "rect_bar": 0.9,
+        "small_cube": 0.9,
+        "sphere": 0.8
+      },
+      "steps": 4514400,
+      "wall_min": 59.41
+    },
+    {
+      "stage": "M3",
+      "n": 80,
+      "success": 0.875,
+      "ci": [
+        0.785,
+        0.9307
+      ],
+      "new_success": 0.85,
+      "r_med": 4.372086541786817,
+      "per_shape": {
+        "cube": 1.0,
+        "cylinder_lying": 0.9,
+        "cylinder_upright": 0.7,
+        "flat_box": 1.0,
+        "narrow_box": 0.8,
+        "rect_bar": 0.9,
+        "small_cube": 0.9,
+        "sphere": 0.8
+      },
+      "steps": 5016000,
+      "wall_min": 80.64
+    },
+    {
+      "stage": "M3",
+      "n": 80,
+      "success": 0.825,
+      "ci": [
+        0.7274,
+        0.8928
+      ],
+      "new_success": 0.8,
+      "r_med": 3.8986963868127402,
+      "per_shape": {
+        "cube": 1.0,
+        "cylinder_lying": 0.5,
+        "cylinder_upright": 0.7,
+        "flat_box": 1.0,
+        "narrow_box": 0.9,
+        "rect_bar": 0.9,
+        "small_cube": 0.9,
+        "sphere": 0.7
+      },
+      "steps": 5517600,
+      "wall_min": 86.37
+    },
+    {
+      "stage": "M3",
+      "n": 80,
+      "success": 0.8125,
+      "ci": [
+        0.7134,
+        0.8829
+      ],
+      "new_success": 0.85,
+      "r_med": 3.586208185520311,
+      "per_shape": {
+        "cube": 1.0,
+        "cylinder_lying": 0.5,
+        "cylinder_upright": 0.7,
+        "flat_box": 0.9,
+        "narrow_box": 0.8,
+        "rect_bar": 0.9,
+        "small_cube": 1.0,
+        "sphere": 0.7
+      },
+      "steps": 6000000,
+      "wall_min": 93.0
+    }
+  ],
+  "transitions": [
+    {
+      "step": 0,
+      "from_stage": "M0",
+      "to_stage": "M1",
+      "reason": "gate",
+      "overall": 0.95,
+      "new_shapes": 0.95
+    },
+    {
+      "step": 1003200,
+      "from_stage": "M1",
+      "to_stage": "M2",
+      "reason": "gate",
+      "overall": 0.825,
+      "new_shapes": 0.85
+    },
+    {
+      "step": 1504800,
+      "from_stage": "M2",
+      "to_stage": "M3",
+      "reason": "gate",
+      "overall": 0.8125,
+      "new_shapes": 0.75
+    }
+  ]
+}
