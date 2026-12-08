@@ -1,6 +1,8 @@
 """Evaluate a trained run against the scripted baseline, per object.
 
     python evaluate.py runs/<run>                         # trained policy vs scripted, 100 episodes
+    python evaluate.py runs/<run> --which both --skip-scripted   # final_model AND best_model
+    python evaluate.py runs/<run> --hold-tolerance 0.01   # stricter success: moved < 1 cm (default: run's config)
     python evaluate.py runs/<run> --objects primitives    # test on objects it may not have trained on
     python evaluate.py runs/<run> --render                # watch in the MuJoCo viewer (5 episodes each)
     python evaluate.py runs/<run> --render --objects primitives --skip-scripted --episodes 10
@@ -20,7 +22,7 @@ import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from common import load_config, make_env
+from common import load_config, make_env, vecnormalize_path
 
 
 def run_episodes(cfg, n, seed, model=None, vecnorm_path=None, render_mode=None):
@@ -90,11 +92,15 @@ def report(label, per_object, mean_ret, terms):
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("target", help="run folder (runs/...), or a config with --scripted-only")
-    parser.add_argument("--which", default="best_model", help="best_model or final_model")
+    parser.add_argument("--which", default="best_model", choices=["best_model", "final_model", "both"],
+                        help="which saved policy to evaluate; 'both' runs final_model then best_model")
     parser.add_argument("--episodes", type=int, default=100)
     parser.add_argument("--objects", help="override env.objects (set name or comma-separated names)")
     parser.add_argument("--side", choices=["left", "right"], help="override env.side")
     parser.add_argument("--seed", type=int, default=12345)
+    parser.add_argument("--hold-tolerance", type=float, metavar="M",
+                        help="override env.hold_tolerance (m) for judging success, e.g. 0.01. Only the "
+                             "success criterion changes, not the policy (it never observes this value)")
     parser.add_argument("--scripted-only", action="store_true")
     parser.add_argument("--skip-scripted", action="store_true", help="only run the trained policy")
     parser.add_argument("--render", action="store_true")
@@ -107,6 +113,10 @@ def main() -> None:
         cfg["env"]["objects"] = args.objects.split(",") if "," in args.objects else args.objects
     if args.side:
         cfg["env"]["side"] = args.side
+    if args.hold_tolerance is not None:
+        cfg["env"]["hold_tolerance"] = args.hold_tolerance
+    print(f"success = still held at the end and moved < {100 * cfg['env'].get('hold_tolerance', 0.03):g} cm "
+          f"since the table was removed")
     render_mode = "human" if args.render else ("rgb_array" if args.video else None)
     n = (args.episodes if args.episodes != 100 else 5) if (args.render or args.video) else args.episodes
 
@@ -117,18 +127,19 @@ def main() -> None:
     if args.scripted_only:
         return
 
-    model = PPO.load(target / args.which, device="cpu")
-    if render_mode == "human":
-        print(f"\nRL policy ({args.which}):")
-    per_obj, ret, terms, frames = run_episodes(cfg, n, args.seed, model, target / "vecnormalize.pkl",
-                                               render_mode=render_mode)
-    report(f"RL policy ({args.which})", per_obj, ret, terms)
-    if args.video:
-        import imageio
-        out = Path("videos") / f"{target.name}.mp4"
-        out.parent.mkdir(exist_ok=True)
-        imageio.mimsave(out, frames[::2], fps=50)  # sim runs at 100 steps/s -> real time
-        print(f"saved {out}")
+    for which in (["final_model", "best_model"] if args.which == "both" else [args.which]):
+        model = PPO.load(target / which, device="cpu")
+        if render_mode == "human":
+            print(f"\nRL policy ({which}):")
+        per_obj, ret, terms, frames = run_episodes(cfg, n, args.seed, model, vecnormalize_path(target, which),
+                                                   render_mode=render_mode)
+        report(f"RL policy ({which})", per_obj, ret, terms)
+        if args.video:
+            import imageio
+            out = Path("videos") / (f"{target.name}_{which}.mp4" if args.which == "both" else f"{target.name}.mp4")
+            out.parent.mkdir(exist_ok=True)
+            imageio.mimsave(out, frames[::2], fps=50)  # sim runs at 100 steps/s -> real time
+            print(f"saved {out}")
 
 
 if __name__ == "__main__":

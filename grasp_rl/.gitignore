@@ -1,3 +1,4 @@
 runs/*/checkpoints/
 videos/
 __pycache__/
+experiments_v2/logs/

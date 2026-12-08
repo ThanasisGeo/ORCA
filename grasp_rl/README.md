@@ -14,12 +14,15 @@ Setup (Python env, installing orca_sim and the packages in `requirements.txt`): 
 | `configs/residual_cube.yaml` | Stage 1: left hand, random cubes, reward = "don't drop it" |
 | `configs/residual_cube_curriculum.yaml` | (older idea) same, then penalties switched on gradually |
 | `configs/residual_cube_grip.yaml` | Stage 1b: fresh from scripted, weaker motors, 2.5 s hold, small object-relative grip penalty |
+| `configs/residual_cube_grip_tol1cm*.yaml`, `configs/residual_cube_grip_tolcurr_stack3_gripcurr.yaml` | configs of experiments B–F, see `experiments_v2/` |
 | `common.py` | config loading, `ResidualActionWrapper`, reward-term logger, reward curriculum |
 | `train.py` | PPO training; one folder per run in `runs/` |
 | `evaluate.py` | success rate per object, trained policy vs scripted baseline; viewer / video |
 | `diagnose.py` | mass × friction grid: success, grip adaptation (decision vs outcome), "if slip then grip" reaction test; plots |
 | `min_grip.py` | measured minimum grip: weakens the finger motors step by step until the object slips; plots next to the formula m·g/μ |
-| `runs/`, `videos/` | outputs (git-ignored) |
+| `experiments_v2/` | experiments A–F: results, plots, videos and the scripts that ran them ([README](experiments_v2/README.md)) |
+| `runs/` | one folder per training run (checkpoints are git-ignored) |
+| `videos/` | `evaluate.py --video` output (git-ignored) |
 
 ## Workflow
 

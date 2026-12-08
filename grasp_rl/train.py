@@ -6,8 +6,9 @@
 Everything for a run goes into runs/<config name>_<timestamp>[_tag]/ :
     config.yaml        exact config used (copy)
     tb/                TensorBoard logs     -> tensorboard --logdir runs
-    best_model.zip     best by evaluation success/return
-    final_model.zip, vecnormalize.pkl, checkpoints/
+    best_model.zip     best by evaluation mean return (SB3 EvalCallback; not by success rate)
+    vecnormalize_best.pkl   observation normalization saved together with best_model.zip
+    final_model.zip, vecnormalize.pkl (goes with final_model), checkpoints/
 """
 
 import argparse
@@ -21,7 +22,7 @@ from stable_baselines3.common.callbacks import CheckpointCallback, EvalCallback
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
-from common import RewardCurriculum, RewardTermsLogger, load_config, make_env
+from common import RewardCurriculum, RewardTermsLogger, SaveVecNormalizeOnBest, load_config, make_env
 
 
 def main() -> None:
@@ -29,6 +30,8 @@ def main() -> None:
     parser.add_argument("config")
     parser.add_argument("--steps", type=int, help="override training.total_timesteps")
     parser.add_argument("--n-envs", type=int, help="override training.n_envs")
+    parser.add_argument("--n-steps", type=int, help="override ppo.n_steps (steps per env per update; "
+                        "keep n_envs * n_steps the same to keep the samples per update)")
     parser.add_argument("--seed", type=int, help="override seed")
     parser.add_argument("--tag", default="", help="suffix for the run folder name")
     args = parser.parse_args()
@@ -38,11 +41,19 @@ def main() -> None:
     steps = args.steps or tr["total_timesteps"]
     n_envs = args.n_envs or tr["n_envs"]
     seed = cfg.get("seed", 0) if args.seed is None else args.seed
+    if args.n_steps:
+        cfg["ppo"]["n_steps"] = args.n_steps
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir = Path("runs") / (f"{Path(args.config).stem}_{stamp}" + (f"_{args.tag}" if args.tag else ""))
     run_dir.mkdir(parents=True)
     shutil.copy(args.config, run_dir / "config.yaml")
+    overrides = {k: v for k, v in (("seed", args.seed), ("total_timesteps", args.steps),
+                                   ("n_envs", args.n_envs), ("ppo.n_steps", args.n_steps)) if v is not None}
+    if overrides:  # the copy above is the file as written: record what the command line changed
+        with open(run_dir / "config.yaml", "a") as fh:
+            fh.write("\n# command-line overrides for this run: "
+                     + ", ".join(f"{k}={v}" for k, v in overrides.items()) + "\n")
 
     torch.set_num_threads(tr.get("torch_threads", 4))  # for the PPO update; sims run in their own processes
 
@@ -60,15 +71,19 @@ def main() -> None:
                 policy_kwargs=policy_kwargs, **ppo_kwargs)
 
     eval_every = max(tr.get("eval_every", 100_000) // n_envs, 1)
+    eval_callback = EvalCallback(
+        eval_env, eval_freq=eval_every, n_eval_episodes=tr.get("eval_episodes", 64),
+        best_model_save_path=str(run_dir), deterministic=True,
+        callback_on_new_best=SaveVecNormalizeOnBest(run_dir / "vecnormalize_best.pkl"))
     callbacks = [
         RewardTermsLogger(),
-        EvalCallback(eval_env, eval_freq=eval_every, n_eval_episodes=tr.get("eval_episodes", 32),
-                     best_model_save_path=str(run_dir), deterministic=True),
+        eval_callback,
         CheckpointCallback(save_freq=max(500_000 // n_envs, 1), save_path=str(run_dir / "checkpoints"),
                            save_vecnormalize=True),
     ]
     if cfg.get("curriculum"):
-        callbacks.append(RewardCurriculum(cfg["curriculum"], eval_env=eval_env))
+        callbacks.append(RewardCurriculum(cfg["curriculum"], eval_env=eval_env, eval_callback=eval_callback,
+                                          hold_tolerance=cfg["env"].get("hold_tolerance", 0.03)))
 
     print(f"run: {run_dir} | {steps:,} steps | {n_envs} envs")
     try:

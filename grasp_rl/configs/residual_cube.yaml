@@ -28,7 +28,7 @@ training:
   normalize_obs: true
   normalize_reward: true
   eval_every: 100_000
-  eval_episodes: 32
+  eval_episodes: 64
   torch_threads: 4           # threads for the network update (envs use their own processes)
 
 ppo:

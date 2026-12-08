@@ -33,7 +33,7 @@ import numpy as np  # noqa: E402
 from stable_baselines3 import PPO  # noqa: E402
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize  # noqa: E402
 
-from common import load_config, make_env  # noqa: E402
+from common import load_config, make_env, vecnormalize_path  # noqa: E402
 
 FLEX_JOINTS = {"t-mcp", "t-pip", *(f"{f}-{j}" for f in "imrp" for j in ("mcp", "pip"))}
 
@@ -46,7 +46,7 @@ class Policy:
         if run_dir is not None:
             self.model = PPO.load(run_dir / which, device="cpu")
             self.norm = None
-            path = run_dir / "vecnormalize.pkl"
+            path = vecnormalize_path(run_dir, which)
             if path.exists():
                 self.norm = VecNormalize.load(str(path), DummyVecEnv([lambda: make_env(cfg)]))
                 self.norm.training = False

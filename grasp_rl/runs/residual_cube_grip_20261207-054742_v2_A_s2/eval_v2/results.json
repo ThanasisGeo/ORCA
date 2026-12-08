@@ -1,0 +1,88 @@
+{
+  "final_model": {
+    "success_3cm": 0.95,
+    "success_2cm": 0.89,
+    "success_1cm": 0.45,
+    "dropped": 0.05,
+    "median_slip_cm_if_held": 1.064,
+    "mean_grip_hold_N": 10.11269696969697,
+    "grip_vs_required_slope": 3.0719660608720467,
+    "by_mass": {
+      "0-60g": {
+        "success_3cm": 1.0,
+        "success_1cm": 0.8214285714285714,
+        "n": 28
+      },
+      "60-100g": {
+        "success_3cm": 0.9142857142857143,
+        "success_1cm": 0.5714285714285714,
+        "n": 35
+      },
+      "100-151g": {
+        "success_3cm": 0.9459459459459459,
+        "success_1cm": 0.05405405405405406,
+        "n": 37
+      }
+    },
+    "by_friction": {
+      "0.5-0.75": {
+        "success_3cm": 1.0,
+        "success_1cm": 0.45454545454545453,
+        "n": 44
+      },
+      "0.75-1.0": {
+        "success_3cm": 0.8709677419354839,
+        "success_1cm": 0.3870967741935484,
+        "n": 31
+      },
+      "1.0-1.21": {
+        "success_3cm": 0.96,
+        "success_1cm": 0.52,
+        "n": 25
+      }
+    }
+  },
+  "best_model": {
+    "success_3cm": 0.96,
+    "success_2cm": 0.86,
+    "success_1cm": 0.5,
+    "dropped": 0.03,
+    "median_slip_cm_if_held": 0.972,
+    "mean_grip_hold_N": 9.17478,
+    "grip_vs_required_slope": 3.002541463677786,
+    "by_mass": {
+      "0-60g": {
+        "success_3cm": 1.0,
+        "success_1cm": 0.9642857142857143,
+        "n": 28
+      },
+      "60-100g": {
+        "success_3cm": 0.9428571428571428,
+        "success_1cm": 0.6,
+        "n": 35
+      },
+      "100-151g": {
+        "success_3cm": 0.9459459459459459,
+        "success_1cm": 0.05405405405405406,
+        "n": 37
+      }
+    },
+    "by_friction": {
+      "0.5-0.75": {
+        "success_3cm": 1.0,
+        "success_1cm": 0.5454545454545454,
+        "n": 44
+      },
+      "0.75-1.0": {
+        "success_3cm": 0.9032258064516129,
+        "success_1cm": 0.4838709677419355,
+        "n": 31
+      },
+      "1.0-1.21": {
+        "success_3cm": 0.96,
+        "success_1cm": 0.44,
+        "n": 25
+      }
+    }
+  }
+}

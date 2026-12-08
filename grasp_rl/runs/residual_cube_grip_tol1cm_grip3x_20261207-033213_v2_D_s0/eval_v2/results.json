@@ -1,0 +1,88 @@
+{
+  "final_model": {
+    "success_3cm": 0.0,
+    "success_2cm": 0.0,
+    "success_1cm": 0.0,
+    "dropped": 1.0,
+    "median_slip_cm_if_held": null,
+    "mean_grip_hold_N": 0.45441379310344826,
+    "grip_vs_required_slope": null,
+    "by_mass": {
+      "0-60g": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 28
+      },
+      "60-100g": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 35
+      },
+      "100-151g": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 37
+      }
+    },
+    "by_friction": {
+      "0.5-0.75": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 44
+      },
+      "0.75-1.0": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 31
+      },
+      "1.0-1.21": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 25
+      }
+    }
+  },
+  "best_model": {
+    "success_3cm": 0.0,
+    "success_2cm": 0.0,
+    "success_1cm": 0.0,
+    "dropped": 1.0,
+    "median_slip_cm_if_held": null,
+    "mean_grip_hold_N": 0.3347586206896552,
+    "grip_vs_required_slope": null,
+    "by_mass": {
+      "0-60g": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 28
+      },
+      "60-100g": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 35
+      },
+      "100-151g": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 37
+      }
+    },
+    "by_friction": {
+      "0.5-0.75": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 44
+      },
+      "0.75-1.0": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 31
+      },
+      "1.0-1.21": {
+        "success_3cm": 0.0,
+        "success_1cm": 0.0,
+        "n": 25
+      }
+    }
+  }
+}
