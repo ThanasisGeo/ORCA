@@ -2,3 +2,4 @@ runs/*/checkpoints/
 videos/
 __pycache__/
 runs_multi/
+runs_michalis/

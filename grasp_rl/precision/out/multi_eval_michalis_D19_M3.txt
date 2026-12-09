@@ -1,0 +1,12 @@
+Multi-Object Eval 'michalis_D19_M3' | stage=M3 | split=test (n=240) | policy=runs_michalis/D19_best_model/model_1000000.zip
+shape                  D6 success        95% CI    held  r_med   slip    rot  failures
+cube                29/30   96.7% ( 83%- 99%)  93.3%   3.87   1.02    6.3  hold:1
+cylinder_lying      10/30   33.3% ( 19%- 51%)  33.3%   2.48   1.13    3.4  hold:11, closure:9
+cylinder_upright     5/30   16.7% (  7%- 34%)  20.0%   3.34   0.92    5.0  closure:24, hold:1
+flat_box            30/30  100.0% ( 89%-100%) 100.0%   7.20   0.90    3.3  none
+narrow_box          26/30   86.7% ( 70%- 95%)  86.7%   2.76   1.50    3.9  hold:4
+rect_bar            30/30  100.0% ( 89%-100%) 100.0%   4.67   0.90    2.6  none
+small_cube          30/30  100.0% ( 89%-100%) 100.0%   5.22   0.97    3.9  none
+sphere               3/30   10.0% (  3%- 26%)  13.3%   3.09   1.60    6.1  closure:24, approach:2, hold:1
+--------------------------------------------------------------------------------------------
+ALL SHAPES         163/240  67.9% ( 62%- 74%)  68.3%   3.93   1.03    3.9  closure:57, hold:18, approach:2

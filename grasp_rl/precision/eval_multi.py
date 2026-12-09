@@ -35,7 +35,9 @@ _G: dict = {}
 
 def load_rms(path: str) -> tuple[np.ndarray, np.ndarray, float, float]:
     z = np.load(path)
-    return z["mean"], z["var"], float(z["clip"]), float(z["eps"])
+    clip = float(z["clip"]) if "clip" in z else 10.0
+    eps = float(z["eps"]) if "eps" in z else 1e-8
+    return z["mean"], z["var"], clip, eps
 
 
 def _init(args: dict) -> None:
@@ -63,7 +65,8 @@ def _run_seed(seed: int) -> dict:
             a = np.zeros(16, dtype=np.float32)
         else:
             mean, var, clip, eps = _G["rms"]
-            on = np.clip((o - mean) / np.sqrt(var + eps), -clip, clip)
+            o_in = o[: len(mean)]
+            on = np.clip((o_in - mean) / np.sqrt(var + eps), -clip, clip)
             a, _ = pol.predict(on, deterministic=True)
         o, _, te, tr, info = env.step(a)
         done = te or tr
@@ -96,7 +99,8 @@ def _render_loop(args: dict, seeds: list[int], speed: float) -> None:
                     a = np.zeros(16, dtype=np.float32)
                 else:
                     mean, var, clip, eps = rms
-                    on = np.clip((o - mean) / np.sqrt(var + eps), -clip, clip)
+                    o_in = o[: len(mean)]
+                    on = np.clip((o_in - mean) / np.sqrt(var + eps), -clip, clip)
                     a, _ = pol.predict(on, deterministic=True)
                 o, _, te, tr, info = env.step(a)
                 done = te or tr

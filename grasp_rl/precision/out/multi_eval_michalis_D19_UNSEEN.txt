@@ -1,0 +1,8 @@
+Multi-Object Eval 'michalis_D19_UNSEEN' | stage=UNSEEN | split=test (n=120) | policy=runs_michalis/D19_best_model/model_1000000.zip
+shape                  D6 success        95% CI    held  r_med   slip    rot  failures
+capsule_lying       12/30   40.0% ( 25%- 58%)  40.0%   2.24   0.87    2.7  hold:10, closure:8
+ellipsoid           11/30   36.7% ( 22%- 54%)  33.3%   3.15   1.79    5.1  closure:17, approach:1, hold:1
+extra_narrow        19/30   63.3% ( 46%- 78%)  73.3%   3.74   1.32    3.5  hold:7, closure:4
+thin_flat           26/30   86.7% ( 70%- 95%)  86.7%   9.17   0.96    2.8  hold:2, closure:2
+--------------------------------------------------------------------------------------------
+ALL SHAPES          68/120  56.7% ( 48%- 65%)  58.3%   3.74   1.11    3.6  closure:31, hold:20, approach:1
